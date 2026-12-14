@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#12141A" />
+  <title>Offline · Starship</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; background: #12141A; color: #F3F3EE; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center; padding: 0 16px; }
+    h1 { font-size: 20px; margin: 18px 0 6px; }
+    p { color: #9099A3; margin: 0 0 22px; max-width: 320px; }
+    button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 10px 20px; background: #E24A12; color: #FFFFFF; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 512 512" width="72" height="72" style="border-radius:16px" aria-hidden="true"><rect width="512" height="512" fill="#1f232b"/><g transform="translate(256 256)"><ellipse rx="168" ry="64" fill="none" stroke="#FAFAF7" stroke-opacity="0.35" stroke-width="10" transform="rotate(-24)"/><circle r="92" fill="#FAFAF7"/><path d="M -168 0 A 168 64 0 0 1 168 0" fill="none" stroke="#FAFAF7" stroke-opacity="0.35" stroke-width="10" transform="rotate(-24)"/><circle cx="135" cy="-84" r="20" fill="#E24A12" stroke="#12141A" stroke-width="8"/></g></svg>
+    <h1>You're offline</h1>
+    <p>The tracker needs an internet connection for live data — check your Wi-Fi or mobile data, then try again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </main>
+  <script>addEventListener('online', function () { location.reload() })</script>
+</body>
+</html>

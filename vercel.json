@@ -13,7 +13,7 @@
   },
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|js/|css/|data/|favicon|og-image|robots.txt|sitemap.xml).*)",
+      "source": "/((?!api/|_vercel/|js/|css/|data/|favicon|icons/|sw.js|offline.html|manifest.webmanifest|og-image|robots.txt|sitemap.xml).*)",
       "destination": "/index.html"
     }
   ],
@@ -33,6 +33,28 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }
