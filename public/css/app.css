@@ -2497,3 +2497,21 @@ html:not([data-theme='dark']) .masthead-title-meta {
 .post-flight .summary-outcome {
   margin-top: 0;
 }
+
+/* When the countdown ends: SpaceX's T-0, or the window opening until it is set. */
+.liftoff-target {
+  margin: 0.55rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.liftoff-target strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.liftoff-target[hidden] {
+  display: none;
+}

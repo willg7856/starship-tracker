@@ -75,6 +75,8 @@ export type FlightInfo = {
   title: string
   ship: number | null
   plannedLiftoff: string | null
+  /** False while plannedLiftoff is only the launch window's opening, not a set T-0. */
+  liftoffConfirmed: boolean
   paused: boolean
   landingMissionTime: number | null
   landingKind: 'catch' | 'splashdown' | 'landing' | null
@@ -157,7 +159,18 @@ type Tile = {
   launchDate?: string | null
   launchTime?: string | null
 }
-type Timing = { TZeroLaunchDate?: { Seconds?: number }; TZeroPaused?: boolean | null }
+type Timing = {
+  TZeroLaunchDate?: { Seconds?: number } | null
+  TZeroPaused?: boolean | null
+  PrimaryLaunchDate?: { Seconds?: number } | null
+  PrimaryLaunchWindow?: { Open?: { Seconds?: number } | null } | null
+  IsPrimaryLaunchTimeGiven?: boolean | null
+}
+
+function secondsMs(value: { Seconds?: number } | null | undefined): number | null {
+  const s = value?.Seconds
+  return typeof s === 'number' && Number.isFinite(s) && s > 0 ? s * 1000 : null
+}
 type Timeline = { time?: string; description?: string }
 
 async function getJson<T>(url: string): Promise<T | null> {
@@ -331,13 +344,20 @@ export async function discoverFlight(): Promise<FlightInfo | null> {
   const now = Date.now()
   const flights = [...byFlight.entries()].map(([flight, tile]) => {
     const timing = tile.correlationId ? missions?.[tile.correlationId] : undefined
-    const seconds = timing?.TZeroLaunchDate?.Seconds
-    let liftoffMs =
-      typeof seconds === 'number' && Number.isFinite(seconds) ? seconds * 1000 : null
+    // SpaceX's T-0 once it is set (close to launch); before that, the
+    // launch window's opening, which is only a target until SpaceX gives
+    // the time (IsPrimaryLaunchTimeGiven).
+    let liftoffMs = secondsMs(timing?.TZeroLaunchDate)
+    let liftoffConfirmed = liftoffMs != null
     if (liftoffMs == null && tile.launchDate && tile.launchTime) {
       liftoffMs = centralToMs(tile.launchDate, tile.launchTime)
+      liftoffConfirmed = liftoffMs != null
     }
-    return { flight, tile, liftoffMs, paused: timing?.TZeroPaused === true }
+    if (liftoffMs == null) {
+      liftoffMs = secondsMs(timing?.PrimaryLaunchWindow?.Open) ?? secondsMs(timing?.PrimaryLaunchDate)
+      liftoffConfirmed = liftoffMs != null && timing?.IsPrimaryLaunchTimeGiven === true
+    }
+    return { flight, tile, liftoffMs, liftoffConfirmed, paused: timing?.TZeroPaused === true }
   })
 
   const recent = flights
@@ -395,6 +415,7 @@ export async function discoverFlight(): Promise<FlightInfo | null> {
       pick.liftoffMs != null
         ? new Date(pick.liftoffMs).toISOString().replace('.000Z', 'Z')
         : null,
+    liftoffConfirmed: pick.liftoffConfirmed,
     paused: pick.paused,
     landingMissionTime: parseHms(last?.time),
     landingKind,
