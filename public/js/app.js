@@ -254,6 +254,7 @@ function renderShell(root) {
             </p>
           </div>
           <div class="masthead-side">
+          <p class="liftoff-target" hidden></p>
           <p class="estimate-note" hidden></p>
           <p class="next-event" aria-live="off" hidden></p>
           <div class="masthead-actions">
@@ -1003,6 +1004,41 @@ function launchedPerSpaceXClock(state) {
   return typeof planned === 'number' && Date.now() - planned > 120_000
 }
 
+/**
+ * The time the countdown runs to, in the viewer's time zone. Before SpaceX
+ * sets T-0 this is the launch window's opening, so say it is provisional.
+ */
+let lastLiftoffTarget = null
+function renderLiftoffTarget(state, nowMs) {
+  const el = document.querySelector('.liftoff-target')
+  if (!el) return
+  let planned = null
+  try {
+    planned = getMeta().plannedLiftoffMs
+  } catch {
+    planned = null
+  }
+  let text = ''
+  if (Number.isFinite(planned) && holdingCountdown(state) && nowMs < planned + 3600_000) {
+    const when = new Date(planned).toLocaleString(undefined, {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    })
+    text =
+      flight.liftoffConfirmed === false
+        ? `Launch window opens <strong>${escapeHtml(when)}</strong> · time not yet confirmed by SpaceX`
+        : `Liftoff target <strong>${escapeHtml(when)}</strong>`
+  }
+  if (text === lastLiftoffTarget) return
+  lastLiftoffTarget = text
+  el.innerHTML = text
+  el.hidden = !text
+}
+
 function holdingCountdown(state) {
   // Stopped at landing: after a tower catch the ship is back on the pad, but
   // the flight has happened.
@@ -1746,6 +1782,7 @@ async function mainPostFlight(root) {
   for (const sel of [
     '.topbar-metrics',
     '.masthead-side .estimate-note',
+    '.masthead-side .liftoff-target',
     '.masthead-side .next-event',
     '.watch-toggle',
     '.monitor-toggle',
@@ -1915,6 +1952,7 @@ async function main() {
   const tick = (state) => {
     const nowMs = Date.now()
     renderMissionClock(state, nowMs)
+    renderLiftoffTarget(state, nowMs)
     renderLiveReadouts(state)
     renderStatus(state, nowMs)
     renderTelemetry(state)
@@ -1935,6 +1973,7 @@ async function main() {
     // A new version of the site was deployed: reload to pick it up.
     if (flight.build && info.build && info.build !== flight.build) scheduleReload()
     countdownPaused = info.paused === true
+    flight.liftoffConfirmed = info.liftoffConfirmed
     if (Number.isFinite(info.landingMissionTime)) {
       setLandingMissionTime(info.landingMissionTime)
     }
