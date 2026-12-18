@@ -934,7 +934,9 @@ function officialLiftoffMs(state) {
   const liftoff = fixMs - mission * 1000
   if (liftoff > fixMs || fixMs - liftoff > MAX_MISSION_S * 1000) return null
   const planned = getMeta().plannedLiftoffMs
-  if (typeof planned === 'number' && Math.abs(liftoff - planned) > 30 * 60 * 1000) {
+  // A sanity check on SpaceX's clock, loose enough for a liftoff anywhere
+  // in a long launch window.
+  if (typeof planned === 'number' && Math.abs(liftoff - planned) > 3 * 3600 * 1000) {
     return null
   }
   return liftoff
@@ -1000,6 +1002,8 @@ let countdownPaused = flight.paused === true
  */
 function launchedPerSpaceXClock(state) {
   if (state?.ship?.current || countdownPaused) return false
+  // Only the window's opening, not a set T-0: wait to see the ship move.
+  if (flight.liftoffConfirmed === false) return false
   const planned = getMeta().plannedLiftoffMs
   return typeof planned === 'number' && Date.now() - planned > 120_000
 }
@@ -1739,12 +1743,26 @@ function ensureMap(mapApi, prelaunch) {
  */
 const POST_FLIGHT_AFTER_S = 30 * 60
 
-function isPostFlight(nowMs = Date.now()) {
+function isPostFlight(nowMs = Date.now(), current = null) {
   if (/[?&]live\b/.test(window.location.search)) return false
-  const planned = Date.parse(flight.plannedLiftoff ?? '')
   const landing = flight.landingMissionTime
-  if (!Number.isFinite(planned) || !Number.isFinite(landing) || flight.paused) return false
-  return nowMs > planned + (landing + POST_FLIGHT_AFTER_S) * 1000
+  if (!Number.isFinite(landing) || flight.paused) return false
+  // SpaceX's own mission clock runs from the real liftoff: when the tracker
+  // has the ship, it decides (a liftoff late in the window can't end the
+  // flight early).
+  if (current && !current.estimated && Number.isFinite(current.mission_time) && current.mission_time > 0) {
+    return current.mission_time > landing + POST_FLIGHT_AFTER_S
+  }
+  // Otherwise the liftoff this page saw, else SpaceX's planned time.
+  let liftoff = Date.parse(flight.plannedLiftoff ?? '')
+  try {
+    const actual = getMeta().actualLiftoffMs
+    if (Number.isFinite(actual)) liftoff = actual
+  } catch {
+    /* track not loaded yet */
+  }
+  if (!Number.isFinite(liftoff)) return false
+  return nowMs > liftoff + (landing + POST_FLIGHT_AFTER_S) * 1000
 }
 
 /**
@@ -1931,8 +1949,12 @@ async function mainPostFlight(root) {
 async function main() {
   const root = document.getElementById('app')
   if (isPostFlight()) {
-    await mainPostFlight(root)
-    return
+    // Confirm with SpaceX's mission clock before leaving the live page.
+    const feed = await fetchShipTracker(new AbortController().signal).catch(() => null)
+    if (isPostFlight(Date.now(), feed?.ship?.current)) {
+      await mainPostFlight(root)
+      return
+    }
   }
   renderShell(root)
 
@@ -2025,7 +2047,7 @@ async function main() {
   })
 
   setInterval(() => {
-    if (isPostFlight()) scheduleReload()
+    if (isPostFlight(Date.now(), latest?.ship?.current)) scheduleReload()
     if (!latest) return
     tick(latest)
   }, 250)
