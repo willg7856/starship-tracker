@@ -10,22 +10,28 @@ const BASEMAPS = {
   },
   dark: {
     base: TOPO,
-    space: '#07090c',
+    space: '#1a2230',
   },
 }
 
 function rasterPaint(theme) {
   if (theme !== 'dark') {
     return {
-      'raster-saturation': -0.12,
-      'raster-contrast': -0.04,
+      'raster-saturation': -0.04,
+      'raster-contrast': 0,
     }
   }
   return {
-    'raster-brightness-min': 0.03,
-    'raster-brightness-max': 0.46,
-    'raster-saturation': -0.18,
+    'raster-brightness-min': 0.08,
+    'raster-brightness-max': 0.68,
+    'raster-saturation': -0.08,
   }
+}
+
+function applySpace(container, theme) {
+  const space = BASEMAPS[theme]?.space || BASEMAPS.light.space
+  container.style.background = space
+  container.dataset.basemap = theme
 }
 
 function currentTheme() {
@@ -169,6 +175,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
   let latestView = null
   let padMarker = null
 
+  applySpace(container, theme)
   const map = new window.maplibregl.Map({
     container,
     style: rasterStyle(theme),
@@ -177,6 +184,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     attributionControl: false,
     pitchWithRotate: false,
     dragRotate: true,
+    scrollZoom: false,
   })
   map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), 'top-left')
 
@@ -211,8 +219,8 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       type: 'fill',
       source: 'night',
       paint: {
-        'fill-color': '#1b2740',
-        'fill-opacity': 0.34,
+        'fill-color': '#3a4d6e',
+        'fill-opacity': 0.26,
         'fill-antialias': false,
       },
     })
@@ -486,6 +494,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     const next = currentTheme()
     if (next === theme) return
     theme = next
+    applySpace(container, theme)
     const tiles = BASEMAPS[theme]
     const base = map.getSource('base')
     if (base?.setTiles) {

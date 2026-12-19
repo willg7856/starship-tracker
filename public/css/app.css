@@ -644,13 +644,69 @@ select {
   z-index: 600;
   top: 0.85rem;
   right: 0.85rem;
-  display: inline-flex;
+  display: grid;
+  justify-items: end;
+  gap: 0.4rem;
+}
+
+.map-options-toggle,
+.map-options-panel {
   border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   background: var(--toggle-bg);
   backdrop-filter: blur(6px);
 }
 
-.map-camera-controls button {
+.map-options-toggle {
+  appearance: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 0.55rem 0.8rem;
+  cursor: pointer;
+}
+
+.map-options-toggle::after {
+  content: " ▾";
+  color: var(--muted);
+}
+
+.map-camera-controls.is-open .map-options-toggle::after {
+  content: " ▴";
+}
+
+.map-options-panel {
+  min-width: 15.5rem;
+  padding: 0.7rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.map-options-panel[hidden] {
+  display: none !important;
+}
+
+.map-options-row {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.map-options-kicker {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.map-options-seg {
+  display: flex;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.map-camera-controls .map-options-seg button {
   appearance: none;
   border: 0;
   background: transparent;
@@ -664,18 +720,22 @@ select {
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.map-camera-controls button:hover {
+.map-options-seg button {
+  flex: 1 1 0;
+}
+
+.map-camera-controls .map-options-seg button:hover {
   color: var(--ink);
   background: rgba(18, 20, 26, 0.04);
 }
 
-.map-camera-controls button.active {
+.map-camera-controls .map-options-seg button.active {
   background: var(--ink);
   color: var(--paper-raised);
 }
 
-.map-camera-controls button[data-camera='follow'] {
-  border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+.map-options-toggle:hover {
+  background: color-mix(in srgb, var(--toggle-bg) 82%, var(--ink));
 }
 
 .track-map {
@@ -705,7 +765,17 @@ select {
   height: min(72vh, 760px);
   min-height: 420px;
   width: 100%;
-  background: #0b0d0f;
+  background: #c5dcea;
+}
+
+html[data-theme='dark'] .track-globe {
+  background: #1a2230;
+}
+
+.track-globe .maplibregl-canvas,
+.track-globe .maplibregl-canvas-container,
+.track-globe .maplibregl-map {
+  background: transparent;
 }
 
 .map-sun-status {
@@ -1162,6 +1232,10 @@ html[data-theme='dark'] .leaflet-control-zoom a:hover {
   .map-camera-controls {
     top: 0.7rem;
     right: 0.7rem;
+  }
+
+  .map-options-panel {
+    min-width: 14.5rem;
   }
 
   .map-hazard-legend {
@@ -2016,6 +2090,10 @@ html.monitoring body {
   display: none;
 }
 
+.map-options-seg:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
 /* Ship vs the Starlink batch it deployed. */
 .compare {
   margin-top: 1.5rem;
@@ -2440,11 +2518,15 @@ html.monitoring .topbar-inner {
 
 @media (max-width: 560px) {
   .map-camera-controls {
-    left: 3.3rem;
+    left: auto;
     right: 0.6rem;
     top: 0.6rem;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    max-width: calc(100% - 4.2rem);
+  }
+
+  .map-options-panel {
+    width: min(16.5rem, calc(100vw - 4.4rem));
+    min-width: 0;
   }
 
   .map-hazard-legend {
@@ -2460,15 +2542,11 @@ html.monitoring .topbar-inner {
     bottom: 4.6rem;
   }
 
-  .map-camera-controls button {
-    flex: 1 1 auto;
+  .map-camera-controls .map-options-seg button,
+  .map-options-toggle {
     padding: 0.5rem 0.55rem;
     font-size: 0.68rem;
     letter-spacing: 0.02em;
-  }
-
-  .map-camera-controls button[data-camera='follow'] {
-    border-left: 0;
   }
 }
 

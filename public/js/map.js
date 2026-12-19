@@ -238,7 +238,7 @@ export function createMap(container, { prelaunch = false } = {}) {
     minZoom: 1,
     zoomSnap: 0.1,
     zoomDelta: 0.5,
-    scrollWheelZoom: true,
+    scrollWheelZoom: false,
   }).setView(initialCenter, prelaunch ? PAD_ZOOM : FOLLOW_ZOOM)
 
   let baseLayer = null
@@ -391,8 +391,8 @@ export function createMap(container, { prelaunch = false } = {}) {
     layers.night.push(
       L.polygon(ring, {
         stroke: false,
-        fillColor: '#1b2740',
-        fillOpacity: currentTheme() === 'dark' ? 0.42 : 0.28,
+        fillColor: '#3a4d6e',
+        fillOpacity: currentTheme() === 'dark' ? 0.36 : 0.22,
         interactive: false,
         renderer: vectorRenderer,
       }).addTo(map),
@@ -681,19 +681,55 @@ export function createMap(container, { prelaunch = false } = {}) {
     cameraEl = document.createElement('div')
     cameraEl.className = 'map-camera-controls'
     cameraEl.setAttribute('role', 'group')
-    cameraEl.setAttribute('aria-label', 'Map camera')
+    cameraEl.setAttribute('aria-label', 'Map options')
     cameraEl.innerHTML =
+      '<button type="button" class="map-options-toggle" data-options="toggle" aria-expanded="false" aria-controls="map-options-panel">' +
+      '<span class="map-options-label">Map · Follow</span>' +
+      '</button>' +
+      '<div class="map-options-panel" id="map-options-panel" hidden>' +
+      '<div class="map-options-row"><span class="map-options-kicker">View</span>' +
+      '<div class="map-options-seg" role="group" aria-label="Map view">' +
       '<button type="button" data-view="map">Map</button>' +
       '<button type="button" data-view="globe">Globe</button>' +
+      '</div></div>' +
+      '<div class="map-options-row"><span class="map-options-kicker">Camera</span>' +
+      '<div class="map-options-seg" role="group" aria-label="Map camera">' +
       '<button type="button" data-camera="follow">Follow</button>' +
       '<button type="button" data-camera="wide">Wide</button>' +
+      '</div></div>' +
+      '<div class="map-options-row"><span class="map-options-kicker">Show</span>' +
+      '<div class="map-options-seg" role="group" aria-label="Map overlays">' +
       (getNoticePolygons().length
         ? '<button type="button" data-hazards="toggle" aria-pressed="false">Hazards</button>'
         : '') +
       '<button type="button" data-sun="toggle" aria-pressed="false" title="Show the Sun, day and night, and when the ship next crosses">Sun</button>' +
-      '<button type="button" data-starlink="toggle" aria-pressed="false" hidden title="Show the Starlink satellites the ship deployed">Starlinks</button>'
+      '<button type="button" data-starlink="toggle" aria-pressed="false" hidden title="Show the Starlink satellites the ship deployed">Starlinks</button>' +
+      '</div></div></div>'
     shell.append(cameraEl)
+
+    const optionsToggle = cameraEl.querySelector('[data-options="toggle"]')
+    const optionsPanel = cameraEl.querySelector('.map-options-panel')
+
+    function setOptionsOpen(open) {
+      if (!optionsToggle || !optionsPanel) return
+      optionsPanel.hidden = !open
+      optionsToggle.setAttribute('aria-expanded', String(open))
+      cameraEl.classList.toggle('is-open', open)
+    }
+
+    optionsToggle?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      setOptionsOpen(optionsPanel?.hidden !== false)
+    })
+    document.addEventListener('click', (e) => {
+      if (!cameraEl.contains(e.target)) setOptionsOpen(false)
+    })
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setOptionsOpen(false)
+    })
+
     cameraEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-options="toggle"]')) return
       const starlinkBtn = e.target.closest('button[data-starlink]')
       if (starlinkBtn) {
         showStarlink = !showStarlink
@@ -755,6 +791,22 @@ export function createMap(container, { prelaunch = false } = {}) {
     if (sunBtn) {
       sunBtn.classList.toggle('active', showSun)
       sunBtn.setAttribute('aria-pressed', String(showSun))
+    }
+    const hazardBtn = cameraEl.querySelector('button[data-hazards]')
+    if (hazardBtn) {
+      hazardBtn.classList.toggle('active', showHazards)
+      hazardBtn.setAttribute('aria-pressed', String(showHazards))
+    }
+    const starlinkBtn = cameraEl.querySelector('button[data-starlink]')
+    if (starlinkBtn) {
+      starlinkBtn.classList.toggle('active', showStarlink)
+      starlinkBtn.setAttribute('aria-pressed', String(showStarlink))
+    }
+    const label = cameraEl.querySelector('.map-options-label')
+    if (label) {
+      const viewLabel = view === 'globe' ? 'Globe' : 'Map'
+      const cameraLabel = camera === 'follow' ? 'Follow' : camera === 'wide' ? 'Wide' : ''
+      label.textContent = cameraLabel ? `${viewLabel} · ${cameraLabel}` : viewLabel
     }
   }
 
