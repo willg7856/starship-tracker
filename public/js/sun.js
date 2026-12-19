@@ -63,6 +63,16 @@ export function nightRing(date = new Date(), lonMin = -180, lonMax = 180) {
   return ring
 }
 
+/** Day/night curve only, without the polar closing edges. */
+export function terminatorLine(date = new Date(), lonMin = -180, lonMax = 180) {
+  const sun = sunPosition(date)
+  const line = []
+  for (let lon = lonMin; lon <= lonMax; lon += 2) {
+    line.push([terminatorLat(lon, sun), lon])
+  }
+  return line
+}
+
 function ecefKm(lat, lon, altKm) {
   const φ = lat * DEG
   const λ = lon * DEG

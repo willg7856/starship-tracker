@@ -7,7 +7,7 @@ import { thinLatLonPath } from './trail.js'
 import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
 import { createGlobe } from './globe.js'
 import { orbitFixAt } from './orbit.js'
-import { lightStatus, nightRing, sunPosition } from './sun.js'
+import { lightStatus, nightRing, sunPosition, terminatorLine } from './sun.js'
 
 const FOLLOW_ZOOM = 8
 const PAD_ZOOM = 9
@@ -390,11 +390,18 @@ export function createMap(container, { prelaunch = false } = {}) {
     const sun = sunPosition(now)
     layers.night.push(
       L.polygon(ring, {
-        color: '#d7c48a',
-        weight: 1,
-        opacity: 0.55,
+        stroke: false,
         fillColor: '#1b2740',
         fillOpacity: currentTheme() === 'dark' ? 0.42 : 0.28,
+        interactive: false,
+        renderer: vectorRenderer,
+      }).addTo(map),
+    )
+    layers.night.push(
+      L.polyline(terminatorLine(now, -540, 540), {
+        color: '#d7c48a',
+        weight: 1,
+        opacity: 0.7,
         interactive: false,
         renderer: vectorRenderer,
       }).addTo(map),
@@ -813,6 +820,7 @@ export function createMap(container, { prelaunch = false } = {}) {
         ? {
             position: [sunPosition().lat, sunPosition().lon],
             nightRing: nightRing(),
+            terminator: terminatorLine(),
           }
         : null,
     })

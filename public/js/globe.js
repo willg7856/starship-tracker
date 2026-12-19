@@ -215,6 +215,17 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
         'fill-opacity': 0.34,
       },
     })
+    map.addSource('terminator', { type: 'geojson', data: emptyCollection() })
+    map.addLayer({
+      id: 'terminator-line',
+      type: 'line',
+      source: 'terminator',
+      paint: {
+        'line-color': '#d7c48a',
+        'line-width': 1.2,
+        'line-opacity': 0.75,
+      },
+    })
     map.addLayer({
       id: 'hazards-fill',
       type: 'fill',
@@ -382,7 +393,19 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
         }),
       )
     }
+    const terminatorFeatures = []
+    if (view.sun?.terminator?.length >= 2) {
+      terminatorFeatures.push({
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'LineString',
+          coordinates: view.sun.terminator.map(toLngLat),
+        },
+      })
+    }
     map.getSource('night')?.setData({ type: 'FeatureCollection', features: nightFeatures })
+    map.getSource('terminator')?.setData({ type: 'FeatureCollection', features: terminatorFeatures })
     map.getSource('hazards')?.setData({ type: 'FeatureCollection', features: hazardFeatures })
     map.getSource('paths')?.setData({ type: 'FeatureCollection', features: pathFeatures })
     map.getSource('points')?.setData({
