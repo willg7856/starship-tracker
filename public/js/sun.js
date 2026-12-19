@@ -59,7 +59,12 @@ export function nightRing(date = new Date(), lonMin = -180, lonMax = 180) {
   for (let lon = lonMin; lon <= lonMax; lon += 2) {
     ring.push([terminatorLat(lon, sun), lon])
   }
-  ring.push([pole, lonMax], [pole, lonMin], ring[0])
+  // Walk the dark pole instead of jumping from +180 to -180. Those longitudes
+  // are the same meridian on the globe, and a jump draws a seam.
+  for (let lon = lonMax; lon >= lonMin; lon -= 2) {
+    ring.push([pole, lon])
+  }
+  ring.push(ring[0])
   return ring
 }
 
