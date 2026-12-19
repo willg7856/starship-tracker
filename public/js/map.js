@@ -391,8 +391,8 @@ export function createMap(container, { prelaunch = false } = {}) {
     layers.night.push(
       L.polygon(ring, {
         stroke: false,
-        fillColor: '#3a4d6e',
-        fillOpacity: currentTheme() === 'dark' ? 0.36 : 0.22,
+        fillColor: '#1b2740',
+        fillOpacity: currentTheme() === 'dark' ? 0.42 : 0.28,
         interactive: false,
         renderer: vectorRenderer,
       }).addTo(map),

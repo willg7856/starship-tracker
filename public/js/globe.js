@@ -219,8 +219,8 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       type: 'fill',
       source: 'night',
       paint: {
-        'fill-color': '#3a4d6e',
-        'fill-opacity': 0.26,
+        'fill-color': '#1b2740',
+        'fill-opacity': 0.34,
         'fill-antialias': false,
       },
     })
