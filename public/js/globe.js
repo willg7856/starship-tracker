@@ -148,7 +148,7 @@ function pointFeature(latlng, props) {
   }
 }
 
-export function createGlobe(container, { prelaunch = false } = {}) {
+export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
   if (!window.maplibregl) {
     throw new Error('MapLibre failed to load')
   }
@@ -157,6 +157,8 @@ export function createGlobe(container, { prelaunch = false } = {}) {
   const pad = [meta.launchPad.lat, meta.launchPad.lon]
   let theme = currentTheme()
   let follow = true
+  let followFramed = false
+  let userZooming = false
   let ready = false
   let latestView = null
   let padMarker = null
@@ -251,11 +253,29 @@ export function createGlobe(container, { prelaunch = false } = {}) {
 
   function lookAt(latlng, zoom) {
     if (!latlng) return
+    const center = toLngLat(latlng)
+    if (zoom == null) {
+      const current = map.getCenter()
+      if (Math.abs(current.lng - center[0]) < 1e-6 && Math.abs(current.lat - center[1]) < 1e-6) {
+        return
+      }
+      map.jumpTo({ center })
+      return
+    }
     map.easeTo({
-      center: toLngLat(latlng),
-      zoom: zoom ?? map.getZoom(),
+      center,
+      zoom,
       duration: 700,
     })
+  }
+
+  function followTarget(view) {
+    return view?.ship || view?.launch || pad
+  }
+
+  function frameFollow(view) {
+    lookAt(followTarget(view), view?.ship ? 2.4 : prelaunch ? 1.85 : 1.55)
+    followFramed = true
   }
 
   function paint(view) {
@@ -344,8 +364,9 @@ export function createGlobe(container, { prelaunch = false } = {}) {
       padMarker = null
     }
 
-    if (follow) {
-      lookAt(view.ship || view.launch || pad, view.ship ? 2.4 : 1.85)
+    if (follow && !userZooming) {
+      if (!followFramed) frameFollow(view)
+      else lookAt(followTarget(view))
     }
   }
 
@@ -373,8 +394,20 @@ export function createGlobe(container, { prelaunch = false } = {}) {
   }
 
   map.on('style.load', onStyleReady)
-  map.on('dragstart', () => {
+  function leaveFollow(event) {
+    if (event && !event.originalEvent) return
     follow = false
+    followFramed = false
+    onDrag?.()
+  }
+  map.on('dragstart', leaveFollow)
+  map.on('rotatestart', leaveFollow)
+  map.on('zoomstart', (event) => {
+    if (event.originalEvent) userZooming = true
+  })
+  map.on('zoomend', () => {
+    userZooming = false
+    if (follow && latestView) lookAt(followTarget(latestView))
   })
 
   const themeObserver = new MutationObserver(() => {
@@ -406,12 +439,21 @@ export function createGlobe(container, { prelaunch = false } = {}) {
       latestView = view
       paint(view)
     },
-    setFollow(next) {
+    setFollow(next, { reframe = false } = {}) {
+      const wasFollowing = follow
       follow = next
-      if (follow) paint(latestView)
+      if (!follow) {
+        followFramed = false
+        return
+      }
+      if (!wasFollowing || reframe || !followFramed) {
+        followFramed = false
+        paint(latestView)
+      }
     },
     showOverview() {
       follow = false
+      followFramed = false
       map.easeTo({
         zoom: 1.15,
         duration: 700,

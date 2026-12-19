@@ -641,9 +641,21 @@ export function createMap(container, { prelaunch = false } = {}) {
     container.hidden = false
     container.classList.toggle('is-inactive', visible)
     if (visible) {
-      if (!globeApi && globeEl) globeApi = createGlobe(globeEl, { prelaunch })
+      if (!globeApi && globeEl) {
+        globeApi = createGlobe(globeEl, {
+          prelaunch,
+          onDrag() {
+            if (camera === 'free') return
+            viewerChoseCamera = true
+            camera = 'free'
+            fittedCamera = null
+            syncCameraButtons()
+          },
+        })
+      }
       globeApi?.resize()
-      globeApi?.setFollow(true)
+      if (camera === 'follow') globeApi?.setFollow(true, { reframe: true })
+      else globeApi?.setFollow(false)
       syncGlobe()
     } else {
       map.invalidateSize()
@@ -738,7 +750,8 @@ export function createMap(container, { prelaunch = false } = {}) {
   function applyCamera(force = false) {
     if (view === 'globe') {
       if (camera === 'wide') globeApi?.showOverview()
-      else if (camera === 'follow') globeApi?.setFollow(true)
+      else if (camera === 'follow') globeApi?.setFollow(true, { reframe: force })
+      else globeApi?.setFollow(false)
       syncGlobe()
       return
     }
