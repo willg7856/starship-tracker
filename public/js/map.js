@@ -392,7 +392,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       L.polygon(ring, {
         stroke: false,
         fillColor: '#1b2740',
-        fillOpacity: currentTheme() === 'dark' ? 0.42 : 0.28,
+        fillOpacity: 0.28,
         interactive: false,
         renderer: vectorRenderer,
       }).addTo(map),

@@ -747,11 +747,7 @@ select {
 }
 
 .track-map[data-basemap='dark'] {
-  background: #12161c;
-}
-
-.track-map[data-basemap='dark'] .leaflet-tile-pane {
-  filter: brightness(0.5) saturate(0.62);
+  background: #07090c;
 }
 
 .map-shell {
@@ -769,7 +765,7 @@ select {
 }
 
 html[data-theme='dark'] .track-globe {
-  background: #1a2230;
+  background: #07090c;
 }
 
 .track-globe .maplibregl-canvas,

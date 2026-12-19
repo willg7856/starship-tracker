@@ -10,21 +10,16 @@ const BASEMAPS = {
   },
   dark: {
     base: TOPO,
-    space: '#1a2230',
+    space: '#07090c',
   },
 }
 
-function rasterPaint(theme) {
-  if (theme !== 'dark') {
-    return {
-      'raster-saturation': -0.04,
-      'raster-contrast': 0,
-    }
-  }
+function rasterPaint() {
   return {
-    'raster-brightness-min': 0.08,
-    'raster-brightness-max': 0.68,
-    'raster-saturation': -0.08,
+    'raster-saturation': -0.04,
+    'raster-contrast': 0,
+    'raster-brightness-min': 0,
+    'raster-brightness-max': 1,
   }
 }
 
@@ -128,7 +123,7 @@ function rasterStyle(theme) {
         type: 'background',
         paint: { 'background-color': tiles.space },
       },
-      { id: 'base', type: 'raster', source: 'base', paint: rasterPaint(theme) },
+      { id: 'base', type: 'raster', source: 'base', paint: rasterPaint() },
     ],
   }
 }
@@ -500,13 +495,9 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     if (base?.setTiles) {
       base.setTiles([tiles.base])
       if (map.getLayer('base')) {
-        const paint = rasterPaint(theme)
+        const paint = rasterPaint()
         for (const [key, value] of Object.entries(paint)) {
           map.setPaintProperty('base', key, value)
-        }
-        if (theme !== 'dark') {
-          map.setPaintProperty('base', 'raster-brightness-min', 0)
-          map.setPaintProperty('base', 'raster-brightness-max', 1)
         }
       }
       if (map.getLayer('background')) {
