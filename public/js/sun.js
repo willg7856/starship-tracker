@@ -91,6 +91,52 @@ function unitFromLatLon(lat, lon) {
   return [Math.cos(φ) * Math.cos(λ), Math.cos(φ) * Math.sin(λ), Math.sin(φ)]
 }
 
+function latLonFromUnit(v) {
+  const lat = Math.asin(Math.max(-1, Math.min(1, v[2]))) / DEG
+  const lon = Math.atan2(v[1], v[0]) / DEG
+  return [lat, lon]
+}
+
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+function normalize(v) {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1
+  return [v[0] / n, v[1] / n, v[2] / n]
+}
+
+/**
+ * Night hemisphere as a closed ring around the terminator circle.
+ * This avoids a polar/antimeridian closing edge on the globe.
+ */
+export function nightHemisphereRing(date = new Date()) {
+  const sun = sunPosition(date)
+  const sunDir = unitFromLatLon(sun.lat, sun.lon)
+  const tmp = Math.abs(sunDir[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]
+  const u = normalize(cross(tmp, sunDir))
+  const v = cross(sunDir, u)
+  const ring = []
+  for (let i = 0; i <= 90; i++) {
+    const t = (i / 90) * Math.PI * 2
+    const p = [
+      Math.cos(t) * u[0] + Math.sin(t) * v[0],
+      Math.cos(t) * u[1] + Math.sin(t) * v[1],
+      Math.cos(t) * u[2] + Math.sin(t) * v[2],
+    ]
+    ring.push(latLonFromUnit(p))
+  }
+  // Unwrap so neighbouring points stay continuous across the antimeridian.
+  for (let i = 1; i < ring.length; i++) {
+    let lon = ring[i][1]
+    const prev = ring[i - 1][1]
+    while (lon - prev > 180) lon -= 360
+    while (lon - prev < -180) lon += 360
+    ring[i][1] = lon
+  }
+  return ring
+}
+
 /** True when the ship, or the pad, can see the Sun. */
 export function isSunlit(lat, lon, altM, date = new Date()) {
   if (![lat, lon].every(Number.isFinite)) return null

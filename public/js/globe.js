@@ -213,6 +213,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       paint: {
         'fill-color': '#1b2740',
         'fill-opacity': 0.34,
+        'fill-antialias': false,
       },
     })
     map.addSource('terminator', { type: 'geojson', data: emptyCollection() })
