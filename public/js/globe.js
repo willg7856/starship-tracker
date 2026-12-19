@@ -374,13 +374,14 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
 
     const nightFeatures = []
     const sunFeatures = []
-    if (view.sun?.nightRing?.length >= 4) {
+    for (const strip of view.sun?.nightStrips || []) {
+      if (!strip || strip.length < 4) continue
       nightFeatures.push({
         type: 'Feature',
         properties: {},
         geometry: {
           type: 'Polygon',
-          coordinates: [view.sun.nightRing.map(toLngLat)],
+          coordinates: [strip.map(toLngLat)],
         },
       })
     }

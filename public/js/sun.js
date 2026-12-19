@@ -107,6 +107,29 @@ function normalize(v) {
 }
 
 /**
+ * Night-side longitude strips. Small pieces keep the globe fill from
+ * clipping a seam along the antimeridian.
+ */
+export function nightStripPolygons(date = new Date(), step = 4) {
+  const sun = sunPosition(date)
+  const pole = sun.lat >= 0 ? -85 : 85
+  const polygons = []
+  for (let lon = -180; lon < 180; lon += step) {
+    const lon2 = Math.min(180, lon + step)
+    const a = terminatorLat(lon, sun)
+    const b = terminatorLat(lon2, sun)
+    polygons.push([
+      [a, lon],
+      [b, lon2],
+      [pole, lon2],
+      [pole, lon],
+      [a, lon],
+    ])
+  }
+  return polygons
+}
+
+/**
  * Night hemisphere as a closed ring around the terminator circle.
  * This avoids a polar/antimeridian closing edge on the globe.
  */
