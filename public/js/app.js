@@ -1729,7 +1729,7 @@ function ensureMap(mapApi, prelaunch) {
   if (!needsCreate) return mapApi
   mapApi?.destroy?.()
   mapSection.innerHTML =
-    '<div class="map-shell"><div id="track-map" class="track-map"></div></div>'
+    '<div class="map-shell"><div id="track-map" class="track-map"></div><div id="track-globe" class="track-globe" hidden></div></div>'
   const next = createMap(document.getElementById('track-map'), { prelaunch })
   next.prelaunch = prelaunch
   return next

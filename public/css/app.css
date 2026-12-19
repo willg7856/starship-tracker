@@ -641,7 +641,7 @@ select {
 
 .map-camera-controls {
   position: absolute;
-  z-index: 500;
+  z-index: 600;
   top: 0.85rem;
   right: 0.85rem;
   display: inline-flex;
@@ -674,6 +674,10 @@ select {
   color: var(--paper-raised);
 }
 
+.map-camera-controls button[data-camera='follow'] {
+  border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
 .track-map {
   height: min(72vh, 760px);
   min-height: 420px;
@@ -686,9 +690,61 @@ select {
   background: #1b1e22;
 }
 
+.map-shell {
+  position: relative;
+}
+
+.track-globe {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: min(72vh, 760px);
+  min-height: 420px;
+  width: 100%;
+  background: #0b0d0f;
+}
+
+.track-globe.is-inactive,
+.track-map.is-inactive {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.track-globe[hidden] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.map-shell.is-globe .leaflet-control-container {
+  display: none;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.maplibregl-ctrl-group button {
+  border-radius: 0 !important;
+}
+
+.globe-pad-label {
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--ignition) 55%, transparent);
+  background: var(--toggle-bg);
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 .map-hazard-legend {
   position: absolute;
-  z-index: 500;
+  z-index: 600;
   left: 0.85rem;
   bottom: 0.85rem;
   min-width: 10.5rem;
@@ -1657,6 +1713,7 @@ html[data-theme='dark'] {
   }
 
   .app.monitor .track-map,
+  .app.monitor .track-globe,
   .app.monitor .map-skeleton {
     height: 100%;
     min-height: 0;
@@ -1823,7 +1880,8 @@ html.monitoring body {
   }
 
   .app.monitor .map-shell,
-  .app.monitor .track-map {
+  .app.monitor .track-map,
+  .app.monitor .track-globe {
     height: 100%;
     min-height: 0;
   }
@@ -2373,6 +2431,10 @@ html.monitoring .topbar-inner {
     padding: 0.5rem 0.55rem;
     font-size: 0.68rem;
     letter-spacing: 0.02em;
+  }
+
+  .map-camera-controls button[data-camera='follow'] {
+    border-left: 0;
   }
 }
 

@@ -5,6 +5,7 @@ import {
 } from './path.js'
 import { thinLatLonPath } from './trail.js'
 import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
+import { createGlobe } from './globe.js'
 
 const FOLLOW_ZOOM = 8
 const PAD_ZOOM = 9
@@ -152,6 +153,13 @@ export function createMap(container, { prelaunch = false } = {}) {
    */
   // Pre-launch watches the pad. Wide still fits the whole flight on request.
   let camera = 'follow'
+  const VIEW_KEY = 'bsz-map-view'
+  let view = 'map'
+  try {
+    if (localStorage.getItem(VIEW_KEY) === 'globe') view = 'globe'
+  } catch {
+    /* private mode keeps the default flat map */
+  }
   // Until the viewer picks a camera, switch to Follow once the ship flies.
   let viewerChoseCamera = false
   let latestAltitude = null
@@ -565,6 +573,8 @@ export function createMap(container, { prelaunch = false } = {}) {
     cameraEl.setAttribute('role', 'group')
     cameraEl.setAttribute('aria-label', 'Map camera')
     cameraEl.innerHTML =
+      '<button type="button" data-view="map">Map</button>' +
+      '<button type="button" data-view="globe">Globe</button>' +
       '<button type="button" data-camera="follow">Follow</button>' +
       '<button type="button" data-camera="wide">Wide</button>' +
       (getNoticePolygons().length
@@ -579,6 +589,7 @@ export function createMap(container, { prelaunch = false } = {}) {
         starlinkBtn.classList.toggle('active', showStarlink)
         starlinkBtn.setAttribute('aria-pressed', String(showStarlink))
         rebuildStarlink()
+        syncGlobe()
         return
       }
       const hazardBtn = e.target.closest('button[data-hazards]')
@@ -588,10 +599,16 @@ export function createMap(container, { prelaunch = false } = {}) {
         hazardBtn.setAttribute('aria-pressed', String(showHazards))
         rebuildHazards()
         syncHazardLegend()
+        syncGlobe()
         if (camera === 'wide') {
           fittedCamera = null
           applyCamera(true)
         }
+        return
+      }
+      const viewBtn = e.target.closest('button[data-view]')
+      if (viewBtn) {
+        setView(viewBtn.dataset.view)
         return
       }
       const btn = e.target.closest('button[data-camera]')
@@ -606,6 +623,70 @@ export function createMap(container, { prelaunch = false } = {}) {
     cameraEl.querySelectorAll('button[data-camera]').forEach((b) => {
       b.classList.toggle('active', b.dataset.camera === camera)
     })
+    cameraEl.querySelectorAll('button[data-view]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.view === view)
+    })
+  }
+
+  const globeEl = shell?.querySelector('#track-globe')
+  let globeApi = null
+
+  function setGlobeVisible(visible) {
+    if (!shell) return
+    shell.classList.toggle('is-globe', visible)
+    if (globeEl) {
+      globeEl.hidden = false
+      globeEl.classList.toggle('is-inactive', !visible)
+    }
+    container.hidden = false
+    container.classList.toggle('is-inactive', visible)
+    if (visible) {
+      if (!globeApi && globeEl) globeApi = createGlobe(globeEl, { prelaunch })
+      globeApi?.resize()
+      globeApi?.setFollow(true)
+      syncGlobe()
+    } else {
+      map.invalidateSize()
+    }
+  }
+
+  function syncGlobe() {
+    if (!globeApi || view !== 'globe') return
+    const plannedAtPad =
+      source.plannedLanding &&
+      source.launch &&
+      haversineKm(
+        source.launch.latlng[0],
+        source.launch.latlng[1],
+        source.plannedLanding.latlng[0],
+        source.plannedLanding.latlng[1],
+      ) < 1
+    globeApi.update({
+      launch: source.launch?.latlng || null,
+      plannedLanding: plannedAtPad ? null : source.plannedLanding?.latlng || null,
+      landing: source.landing?.latlng || null,
+      ship: source.ship?.latlng || null,
+      booster: source.booster?.latlng || null,
+      starlink: showStarlink ? source.starlink?.latlng || null : null,
+      starlinkTrail: showStarlink ? source.starlink?.trail || null : null,
+      live: source.live,
+      planned: source.planned,
+      ascent: source.ascent,
+      reentry: source.reentry,
+      hazards: showHazards ? notices : [],
+    })
+  }
+
+  function setView(next) {
+    view = next === 'globe' ? 'globe' : 'map'
+    try {
+      localStorage.setItem(VIEW_KEY, view)
+    } catch {
+      /* ignore */
+    }
+    syncCameraButtons()
+    setGlobeVisible(view === 'globe')
+    applyCamera(true)
   }
 
   function setCamera(next, force = false) {
@@ -655,6 +736,12 @@ export function createMap(container, { prelaunch = false } = {}) {
   }
 
   function applyCamera(force = false) {
+    if (view === 'globe') {
+      if (camera === 'wide') globeApi?.showOverview()
+      else if (camera === 'follow') globeApi?.setFollow(true)
+      syncGlobe()
+      return
+    }
     if (camera === 'free') return
 
     if (camera === 'follow') {
@@ -704,6 +791,7 @@ export function createMap(container, { prelaunch = false } = {}) {
         ]
     setCamera('follow', true)
   }
+  if (view === 'globe') setView('globe')
 
   // Only a drag means the viewer wants to look elsewhere. Zooming (buttons,
   // wheel, pinch) keeps following. Programmatic moves never fire dragstart.
@@ -722,6 +810,7 @@ export function createMap(container, { prelaunch = false } = {}) {
   return {
     destroy() {
       themeObserver.disconnect()
+      globeApi?.destroy()
       map.remove()
     },
     update({ ship, liveTrail = [], plannedPath = null, booster = null, starlink = null }) {
@@ -758,6 +847,7 @@ export function createMap(container, { prelaunch = false } = {}) {
         rebuildPaths()
         rebuildShip()
         rebuildAllWraps(false)
+        syncGlobe()
         map.invalidateSize()
         return
       }
@@ -846,6 +936,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       rebuildPaths()
       rebuildShip()
       applyCamera(false)
+      syncGlobe()
       map.invalidateSize()
     },
   }
