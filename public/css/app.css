@@ -23,7 +23,7 @@
   --radius: 0;
   --max: 1180px;
   --masthead-pad-x: clamp(1.1rem, 3.5vw, 2.25rem);
-  --topbar-h: 3.15rem;
+  --topbar-h: 65px;
   color: var(--ink);
   background: var(--paper);
   font-family: var(--font-body);
@@ -617,6 +617,25 @@ select {
   border-bottom: 1px solid var(--line);
 }
 
+.map-section > .map-preview {
+  position: relative;
+  height: min(72vh, 760px);
+  min-height: 420px;
+}
+
+.map-section:has(.map-shell) > .map-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.map-section > .map-shell {
+  position: relative;
+  z-index: 1;
+}
+
 .map-skeleton {
   min-height: min(72vh, 760px);
   display: grid;
@@ -628,6 +647,32 @@ select {
   letter-spacing: 0.02em;
   text-align: center;
   padding: 2rem;
+}
+
+/* First-load map, painted from HTML before Leaflet starts. Tile offsets
+   centre Starbase at zoom 4, matching the prelaunch Wide view. */
+.map-preview {
+  position: relative;
+  overflow: hidden;
+  height: min(72vh, 760px);
+  min-height: 420px;
+  width: 100%;
+  background: var(--map-wash);
+}
+
+.map-preview-world {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.map-preview img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
 }
 
 .map-shell {
@@ -675,8 +720,12 @@ select {
   height: min(72vh, 760px);
   min-height: 420px;
   width: 100%;
-  background: var(--map-wash);
+  background: transparent;
   font-family: var(--font-body);
+}
+
+.track-map.leaflet-container {
+  background: transparent;
 }
 
 @keyframes map-in {
@@ -997,6 +1046,7 @@ select {
 /* Next timeline event, under the masthead subtitle. */
 .next-event {
   margin: 0.55rem 0 0;
+  min-height: 55px;
   font-family: var(--font-mono);
   font-size: 0.82rem;
   color: var(--muted);
@@ -1411,6 +1461,14 @@ html[data-theme='dark'] {
 }
 
 @media (max-width: 720px) {
+  :root {
+    --topbar-h: 8rem;
+  }
+
+  .topbar {
+    min-height: 128px;
+  }
+
   .topbar-inner {
     min-height: 0;
   }

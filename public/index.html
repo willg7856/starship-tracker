@@ -62,12 +62,46 @@
     <link rel="modulepreload" href="/js/app.js" />
     <link rel="modulepreload" href="/js/map.js" />
     <style>
-      :root{--ink:#0b0d0f;--paper:#fafaf7;--muted:#4a535d;--ignition:#ff5a1f;--map-wash:#dfe6ea;--map-wash-deep:#d5dde3;--line:#d6d9d3;--nav-bg:#0b0d0f;--nav-line:#1e242b;--nav-fg:#fafaf7;--font-body:"IBM Plex Sans","Segoe UI",sans-serif;--font-display:"JetBrains Mono",ui-monospace,monospace;--topbar-h:3.15rem;color:var(--ink);background:var(--paper);font-family:var(--font-body)}
+      :root{--ink:#0b0d0f;--paper:#fafaf7;--muted:#4a535d;--ignition:#ff5a1f;--map-wash:#dfe6ea;--map-wash-deep:#d5dde3;--line:#d6d9d3;--nav-bg:#0b0d0f;--nav-line:#1e242b;--nav-fg:#fafaf7;--nav-muted:#9aa3ad;--font-body:"IBM Plex Sans","Segoe UI",sans-serif;--font-display:"JetBrains Mono",ui-monospace,monospace;--masthead-pad-x:clamp(1.1rem,3.5vw,2.25rem);--topbar-h:65px;color:var(--ink);background:var(--paper);font-family:var(--font-body)}
       html[data-theme='dark']{--ink:#fafaf7;--paper:#0b0d0f;--muted:#9aa3ad;--ignition:#ff7a47;--map-wash:#1c2228;--map-wash-deep:#151a1f;--line:#1e242b;color:var(--ink);background:var(--paper)}
       *,*::before,*::after{box-sizing:border-box}html,body{margin:0;min-height:100%}body{min-height:100vh;background:var(--paper);color:var(--ink)}
       .static-intro{max-width:44rem;margin:0 auto;padding:4rem 1.25rem;color:var(--muted)}.static-intro h1{color:var(--ink);font-size:1.6rem;margin:0 0 1rem}.static-intro a{color:var(--ignition)}
-      .app{min-height:100vh;padding-top:var(--topbar-h)}.topbar{position:fixed;z-index:4000;top:0;left:0;right:0;background:var(--nav-bg);border-bottom:1px solid var(--nav-line);color:var(--nav-fg)}
-      .map-section{position:relative;background:var(--map-wash)}.map-skeleton,.track-map{min-height:min(72vh,760px);background:linear-gradient(180deg,var(--map-wash),var(--map-wash-deep))}.track-map{height:min(72vh,760px);width:100%}
+      .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+      .app{min-height:100vh;padding-top:var(--topbar-h);display:flex;flex-direction:column}
+      .topbar{position:fixed;z-index:4000;top:0;left:0;right:0;background:var(--nav-bg);border-bottom:1px solid var(--nav-line);color:var(--nav-fg)}
+      .topbar-inner{display:flex;align-items:center;justify-content:space-between;gap:.85rem 1.5rem;min-height:64px;padding:.4rem var(--masthead-pad-x)}
+      .topbar-metrics{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:.35rem 1.35rem}
+      .powered-by,.mission-clock,.topbar-metric-label,.topbar-metric-value,.status-line{font-family:var(--font-display)}
+      .powered-by{color:var(--nav-fg);font-size:.86rem;letter-spacing:.08em;text-transform:uppercase}
+      .mission-clock{margin:0;color:#ff7a47;font-size:1.85rem;font-weight:600;line-height:1}
+      .topbar-metric{display:inline-flex;align-items:baseline;gap:.4rem;white-space:nowrap}
+      .topbar-metric-label{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--nav-muted)}
+      .topbar-metric-value{font-size:1.85rem;font-weight:600;line-height:1;color:var(--nav-fg)}
+      .status-line{margin:0;color:#ff7a47;font-size:.78rem}
+      .masthead{padding:clamp(1.35rem,3.2vw,2rem) var(--masthead-pad-x) 1.1rem;border-bottom:1px solid var(--line);background:var(--paper)}
+      .masthead-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1.25rem 2rem}
+      .masthead-brand-block{display:grid;gap:.4rem;max-width:42rem}
+      .masthead-title{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:.55rem .85rem;font-size:clamp(1.85rem,4.6vw,2.75rem);font-weight:600;letter-spacing:-.03em;line-height:.95}
+      .masthead-title-meta{order:-1;flex-basis:100%;color:#c2410c;font-family:var(--font-display);font-size:.75rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+      html[data-theme='dark'] .masthead-title-meta{color:var(--ignition)}
+      .masthead-sub{margin:0;color:var(--muted);font-size:1rem;line-height:1.45}
+      .masthead-side{display:grid;gap:.6rem;justify-items:start;max-width:35.5rem}
+      .liftoff-target,.next-event{margin:0;min-height:2.4em;color:var(--muted);font-size:.92rem;line-height:1.4}
+      .next-event{min-height:55px;font-family:var(--font-display);font-size:.82rem}
+      .masthead-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+      .masthead-actions button,.masthead-actions a{font-family:var(--font-display);font-size:.72rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:.55rem .8rem;border:1px solid var(--line);background:transparent;color:var(--ink)}
+      .masthead-actions .watch-toggle{background:var(--ignition);border-color:var(--ignition);color:#0b0d0f}
+      .map-section{position:relative;background:var(--map-wash)}
+      .map-preview,.map-skeleton,.track-map{height:min(72vh,760px);min-height:420px;width:100%}
+      .map-preview{position:relative;overflow:hidden;background:var(--map-wash)}
+      .map-section>.map-preview{position:relative;height:min(72vh,760px);min-height:420px}
+      .map-section:has(.map-shell)>.map-preview{position:absolute;inset:0;z-index:0;height:100%;min-height:0}
+      .map-section>.map-shell{position:relative;z-index:1}
+      .map-preview-world{position:absolute;left:50%;top:50%;width:0;height:0}
+      .map-preview img{position:absolute;width:256px;height:256px;max-width:none}
+      .map-skeleton{background:linear-gradient(180deg,var(--map-wash),var(--map-wash-deep))}
+      .track-map{background:transparent}
+      @media (max-width:720px){.topbar{min-height:128px}.topbar-inner{flex-wrap:wrap;align-items:flex-start;min-height:8rem}.topbar-metrics{width:100%;justify-content:flex-start}:root{--topbar-h:8rem}}
     </style>
     <link rel="stylesheet" href="/css/fonts.css" media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="/css/leaflet.css" media="print" onload="this.media='all'" />
@@ -107,24 +141,96 @@
   </head>
   <body>
     <div id="app">
-      <!-- Replaced by the live tracker as soon as it loads; this is what
-           search engines and no-JavaScript visitors read. -->
-      <main class="static-intro">
-        <h1>Live Starship Tracker</h1>
-        <p>
-          Follow the current SpaceX Starship flight in real time: where the ship is on the map, its
-          altitude and speed from SpaceX's own public telemetry, the full trajectory so far, and
-          the Super Heavy booster after separation.
-        </p>
-        <p>
-          The flight timeline counts down to every milestone (engine burns, Starlink deployment,
-          re-entry and the catch at Starbase) and the official SpaceX livestream opens
-          automatically around launch and landing. When SpaceX's live data pauses, the tracker
-          estimates the ship's position from its published orbit.
-        </p>
-        <p>Loading the live tracker…</p>
-        <p>Powered by <a href="https://beyondstagezero.com/">Beyond Stage Zero</a>.</p>
-      </main>
+      <!-- Shown until the live tracker replaces it. The map tiles are the
+           largest paint, so they start with the HTML instead of waiting on
+           scripts. Search engines still read the description below. -->
+      <div class="app boot-shell">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <a class="powered-by" href="https://www.beyondstagezero.com/">Powered by Beyond Stage Zero</a>
+            <div class="topbar-metrics">
+              <p class="mission-clock" data-phase="prelaunch">T- —</p>
+              <div class="topbar-metric">
+                <span class="topbar-metric-label">Altitude</span>
+                <span class="topbar-metric-value">— <span>km</span></span>
+              </div>
+              <div class="topbar-metric">
+                <span class="topbar-metric-label">Speed</span>
+                <span class="topbar-metric-value">— <span>km/h</span></span>
+              </div>
+              <p class="status-line" data-state="loading">Waiting for telemetry</p>
+            </div>
+          </div>
+        </header>
+        <header class="masthead">
+          <div class="masthead-inner">
+            <div class="masthead-brand-block">
+              <h1 class="masthead-title">
+                Live Starship Tracking
+                <span class="masthead-title-meta">Flight</span>
+              </h1>
+              <p class="masthead-sub">Live location from SpaceX's public vehicle tracker.</p>
+            </div>
+            <div class="masthead-side">
+              <p class="liftoff-target">Launch window opens soon · time not yet confirmed by SpaceX</p>
+              <p class="next-event">Next · SpaceX Flight Director conducts poll and verifies GO for propellant load</p>
+              <div class="masthead-actions">
+                <button type="button" class="watch-toggle">Watch</button>
+                <button type="button" class="monitor-toggle">Fullscreen</button>
+                <button type="button" class="theme-toggle">Dark</button>
+                <a class="masthead-link" href="https://www.spacex.com/vehicle-tracker" target="_blank" rel="noreferrer">SpaceX tracker</a>
+              </div>
+            </div>
+          </div>
+        </header>
+        <section class="map-section" aria-label="Starship map">
+          <div class="map-preview">
+            <div class="map-preview-world">
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/3" width="256" height="256" alt="" fetchpriority="high" style="left:-174.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:50.49px" />
+            </div>
+          </div>
+        </section>
+        <div class="visually-hidden">
+          <p>
+            Follow the current SpaceX Starship flight in real time: where the ship is on the map, its
+            altitude and speed from SpaceX's own public telemetry, the full trajectory so far, and
+            the Super Heavy booster after separation.
+          </p>
+          <p>
+            The flight timeline counts down to every milestone (engine burns, Starlink deployment,
+            re-entry and the catch at Starbase) and the official SpaceX livestream opens
+            automatically around launch and landing. When SpaceX's live data pauses, the tracker
+            estimates the ship's position from its published orbit.
+          </p>
+          <p>Powered by <a href="https://beyondstagezero.com/">Beyond Stage Zero</a>.</p>
+        </div>
+      </div>
+      <noscript>
+        <style>.boot-shell{display:none}</style>
+        <main class="static-intro">
+          <h1>Live Starship Tracker</h1>
+          <p>
+            Follow the current SpaceX Starship flight in real time: where the ship is on the map, its
+            altitude and speed from SpaceX's own public telemetry, the full trajectory so far, and
+            the Super Heavy booster after separation.
+          </p>
+          <p>
+            The flight timeline counts down to every milestone (engine burns, Starlink deployment,
+            re-entry and the catch at Starbase) and the official SpaceX livestream opens
+            automatically around launch and landing. When SpaceX's live data pauses, the tracker
+            estimates the ship's position from its published orbit.
+          </p>
+          <p>Powered by <a href="https://beyondstagezero.com/">Beyond Stage Zero</a>.</p>
+        </main>
+      </noscript>
     </div>
     <script defer src="/js/vendor/leaflet.js"></script>
     <script type="module" src="/js/app.js"></script>

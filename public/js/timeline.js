@@ -133,6 +133,9 @@ export function renderTimeline(missionSeconds, { holding, stopped, launched }) {
         : `Next · <strong>${label}</strong> in ${formatCountdown(e.t - now)}`
   }
   if (text !== lastNextText) {
+    // Leave the first-paint placeholder in place until the countdown is known,
+    // so the map below it does not jump while the timeline starts.
+    if (!text && lastNextText == null) return
     for (const el of nextEls) {
       el.innerHTML = text
       el.hidden = !text

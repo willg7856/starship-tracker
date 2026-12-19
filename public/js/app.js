@@ -234,7 +234,24 @@ function setTheme(theme) {
 /** Beyond Stage Zero logo, as on beyondstagezero.com. */
 const BSZ_LOGO = `<span class="brand-logo"><svg class="brand-logo-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><circle cx="25.6" cy="60" r="18" fill="currentColor"></circle><path d="M45.1 23 L55.1 23 L55.1 97 L45.1 97" fill="none" stroke="currentColor" stroke-width="9"></path><line x1="70.7" y1="82" x2="90.7" y2="38" stroke="currentColor" stroke-width="9"></line><line x1="88.3" y1="82" x2="108.3" y2="38" stroke="currentColor" stroke-width="9"></line></svg><span class="brand-logo-text">Beyond <span class="brand-logo-bracket"><span class="brand-logo-bracket-mark">[</span>Stage Zero<span class="brand-logo-bracket-mark">]</span></span></span></span>`
 
+function mapPreviewMarkup() {
+  return `<div class="map-preview">
+            <div class="map-preview-world">
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/3" width="256" height="256" alt="" fetchpriority="high" style="left:-174.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:50.49px" />
+            </div>
+          </div>`
+}
+
 function renderShell(root) {
+  const preview = root.querySelector('.map-preview')
   root.innerHTML = `
     <div class="app">
       <header class="topbar">
@@ -284,9 +301,9 @@ function renderShell(root) {
             </p>
           </div>
           <div class="masthead-side">
-          <p class="liftoff-target" hidden></p>
+          <p class="liftoff-target">Launch window opens soon · time not yet confirmed by SpaceX</p>
           <p class="estimate-note" hidden></p>
-          <p class="next-event" aria-live="off" hidden></p>
+          <p class="next-event" aria-live="off">Next · SpaceX Flight Director conducts poll and verifies GO for propellant load</p>
           <div class="masthead-actions">
             <button type="button" class="watch-toggle" aria-expanded="false" aria-controls="livestream">
               Watch
@@ -375,7 +392,7 @@ function renderShell(root) {
       </section>
 
       <section class="map-section" aria-label="Starship ${flightLabel} map">
-        <div class="map-skeleton"><p>Acquiring telemetry…</p></div>
+        ${mapPreviewMarkup()}
       </section>
       </div>
 
@@ -835,6 +852,9 @@ function renderShell(root) {
   window.addEventListener('resize', () => {
     syncTopbar()
   })
+
+  const nextPreview = root.querySelector('.map-preview')
+  if (preview && nextPreview) nextPreview.replaceWith(preview)
 }
 
 function escapeHtml(text) {
@@ -1073,6 +1093,8 @@ function renderLiftoffTarget(state, nowMs) {
         : `Liftoff target <strong>${escapeHtml(when)}</strong>`
   }
   if (text === lastLiftoffTarget) return
+  // Keep the first-paint launch-window line until a real target is known.
+  if (!text && lastLiftoffTarget == null && el.textContent.trim()) return
   lastLiftoffTarget = text
   el.innerHTML = text
   el.hidden = !text
@@ -1762,10 +1784,22 @@ function ensureMap(mapApi, prelaunch) {
     (mapApi.prelaunch && !prelaunch) ||
     !document.getElementById('track-map')
   if (!needsCreate) return mapApi
-  mapSection.innerHTML =
-    '<div class="map-shell"><div id="track-map" class="track-map"></div></div>'
+  // Keep the HTML map preview underneath until Leaflet has painted tiles,
+  // so the first map paint is not thrown away when the live map starts.
+  if (!mapSection.querySelector('.map-preview')) {
+    mapSection.insertAdjacentHTML('afterbegin', mapPreviewMarkup())
+  }
+  mapSection.querySelector('.map-shell')?.remove()
+  mapSection.querySelector('.map-skeleton')?.remove()
+  mapSection.insertAdjacentHTML(
+    'beforeend',
+    '<div class="map-shell"><div id="track-map" class="track-map"></div></div>',
+  )
   const next = createMap(document.getElementById('track-map'), { prelaunch })
   next.prelaunch = prelaunch
+  // Leave the preview under the map. Removing it before it paints hands
+  // Largest Contentful Paint back to the Leaflet tiles, which cannot start
+  // until the map script has run.
   return next
 }
 
@@ -1993,6 +2027,10 @@ function hydrateStoredFlightState() {
 async function main() {
   const root = document.getElementById('app')
   await ensureFlight()
+  // Let the HTML map preview paint before the live shell replaces it.
+  await new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  })
   hydrateStoredFlightState()
   if (isPostFlight()) {
     // Confirm with SpaceX's mission clock before leaving the live page.
@@ -2008,8 +2046,10 @@ async function main() {
   try {
     await loadTrack({ hazards: false })
   } catch (err) {
-    document.querySelector('.map-skeleton').innerHTML =
-      `<p>${err instanceof Error ? err.message : 'Failed to load path'}</p>`
+    const mapSection = document.querySelector('.map-section')
+    if (mapSection) {
+      mapSection.innerHTML = `<div class="map-skeleton"><p>${err instanceof Error ? err.message : 'Failed to load path'}</p></div>`
+    }
     return
   }
 
