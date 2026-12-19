@@ -107,10 +107,7 @@ function mergeRings(polygonClipping, rings) {
   }
 }
 
-export async function loadTrack({ hazards = true } = {}) {
-  if (track) return meta
-  track = seedFromFlight()
-  track.noticePolygons = hazards ? await loadHazards() : []
+function buildMeta() {
   const first = track.points?.[0]
   meta = {
     vehicle: track.vehicle || 'Starship',
@@ -163,6 +160,13 @@ export async function loadTrack({ hazards = true } = {}) {
   return meta
 }
 
+export async function loadTrack({ hazards = true } = {}) {
+  if (track) return meta
+  track = seedFromFlight()
+  track.noticePolygons = hazards ? await loadHazards() : []
+  return buildMeta()
+}
+
 export function getMeta() {
   if (!meta) throw new Error('Track not loaded')
   return meta
@@ -204,6 +208,15 @@ export function getFlightTrack() {
 
 export function getNoticePolygons() {
   return getMeta().noticePolygons || []
+}
+
+/** Load hazard zones after the map is already on screen. */
+export async function attachHazards() {
+  if (!track) return []
+  const polygons = await loadHazards()
+  track.noticePolygons = polygons
+  if (meta) meta.noticePolygons = polygons
+  return polygons
 }
 
 export function splitPathByDistanceGap(points, maxGapKm = MAX_DRIFT_GAP_KM) {

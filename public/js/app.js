@@ -1,16 +1,22 @@
 import { distanceAlongTrailKm, loadLiveTrail } from './trail.js'
 import { createMap } from './map.js'
 import {
+  attachHazards,
   getMeta,
   loadTrack,
   setActualLiftoffMs,
   setLandingMissionTime,
   setPlannedLiftoffMs,
 } from './path.js'
-import { fetchFlightInfo, flight, flightLabel, flightStorageKey, missionPageUrl } from './flight.js'
-import { fetchShipTracker, startTracker } from './tracker.js'
+import {
+  ensureFlight,
+  fetchFlightInfo,
+  flight,
+  flightLabel,
+  flightStorageKey,
+  missionPageUrl,
+} from './flight.js'
 import { renderTimeline, setupTimeline } from './timeline.js'
-import { orbitFixAt, orbitPeriodS, orbitSource, orbitWindow, refreshOrbit, starlinkFixAt } from './orbit.js'
 import {
   GPS_TO_UNIX_OFFSET,
   MAX_MISSION_S,
@@ -26,7 +32,31 @@ import {
 } from './utils.js'
 
 const THEME_KEY = 'bsz-theme'
-const SPACEX_WEBCAST = missionPageUrl
+
+let fetchShipTracker = async () => null
+let startTracker = () => () => {}
+let orbitFixAt = () => null
+let orbitPeriodS = () => 90 * 60
+let orbitSource = () => null
+let orbitWindow = () => ({ from: 9 * 60, to: 0, landing: 22 * 3600, deorbit: 21 * 3600 })
+let refreshOrbit = async () => false
+let starlinkFixAt = () => null
+
+async function loadOrbitApi() {
+  const orbit = await import('./orbit.js')
+  orbitFixAt = orbit.orbitFixAt
+  orbitPeriodS = orbit.orbitPeriodS
+  orbitSource = orbit.orbitSource
+  orbitWindow = orbit.orbitWindow
+  refreshOrbit = orbit.refreshOrbit
+  starlinkFixAt = orbit.starlinkFixAt
+}
+
+async function loadTrackerApi() {
+  const tracker = await import('./tracker.js')
+  fetchShipTracker = tracker.fetchShipTracker
+  startTracker = tracker.startTracker
+}
 /**
  * YouTube simulcast of the SpaceX webcast (the official player
  * cannot be embedded). Empty until a simulcast link is published; viewers can
@@ -98,24 +128,24 @@ const LIVESTREAM_KEY = 'bsz-livestream-urls'
 const MOVE_ALT_M = 200
 const MOVE_SPEED_MS = 10
 const MOVE_RANGE_KM = 0.15
-const LIFTOFF_AT_KEY = flightStorageKey('liftoff-ms')
-const LANDED_ELAPSED_KEY = flightStorageKey('landed-elapsed-s')
-const ALTITUDE_ZERO_KEY = flightStorageKey('altitude-zero-s')
-let liftoffAtMs = readLiftoffAt()
-let liftoffConfirmed = liftoffAtMs != null
+const liftoffAtKey = () => flightStorageKey('liftoff-ms')
+const landedElapsedKey = () => flightStorageKey('landed-elapsed-s')
+const altitudeZeroKey = () => flightStorageKey('altitude-zero-s')
+let liftoffAtMs = null
+let liftoffConfirmed = false
 let sawOnPad = false
 let moveStreak = 0
 let firstMoveAtMs = null
 let lastSampleKey = null
 let samplesSeen = 0
 let seenFlying = false
-let landedElapsedSeconds = readLandedElapsed()
-let altitudeZeroElapsedSeconds = readAltitudeZero()
+let landedElapsedSeconds = null
+let altitudeZeroElapsedSeconds = null
 let clockStopped = false
 
 function readAltitudeZero() {
   try {
-    const n = Number(localStorage.getItem(ALTITUDE_ZERO_KEY))
+    const n = Number(localStorage.getItem(altitudeZeroKey()))
     return Number.isFinite(n) && n > 30 ? n : null
   } catch {
     return null
@@ -132,7 +162,7 @@ function rememberAltitudeZero(seconds) {
   }
   altitudeZeroElapsedSeconds = seconds
   try {
-    localStorage.setItem(ALTITUDE_ZERO_KEY, String(seconds))
+    localStorage.setItem(altitudeZeroKey(), String(seconds))
   } catch {
     /* ignore */
   }
@@ -140,7 +170,7 @@ function rememberAltitudeZero(seconds) {
 
 function readLandedElapsed() {
   try {
-    const n = Number(localStorage.getItem(LANDED_ELAPSED_KEY))
+    const n = Number(localStorage.getItem(landedElapsedKey()))
     return Number.isFinite(n) && n > 30 ? n : null
   } catch {
     return null
@@ -158,7 +188,7 @@ function rememberLandedElapsed(seconds, fromTrail) {
     }
     landedElapsedSeconds = seconds
     try {
-      localStorage.setItem(LANDED_ELAPSED_KEY, String(seconds))
+      localStorage.setItem(landedElapsedKey(), String(seconds))
     } catch {
       /* ignore */
     }
@@ -170,7 +200,7 @@ function rememberLandedElapsed(seconds, fromTrail) {
 
 function readLiftoffAt() {
   try {
-    const n = Number(sessionStorage.getItem(LIFTOFF_AT_KEY))
+    const n = Number(sessionStorage.getItem(liftoffAtKey()))
     return Number.isFinite(n) && n > 0 ? n : null
   } catch {
     return null
@@ -204,7 +234,24 @@ function setTheme(theme) {
 /** Beyond Stage Zero logo, as on beyondstagezero.com. */
 const BSZ_LOGO = `<span class="brand-logo"><svg class="brand-logo-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true"><circle cx="25.6" cy="60" r="18" fill="currentColor"></circle><path d="M45.1 23 L55.1 23 L55.1 97 L45.1 97" fill="none" stroke="currentColor" stroke-width="9"></path><line x1="70.7" y1="82" x2="90.7" y2="38" stroke="currentColor" stroke-width="9"></line><line x1="88.3" y1="82" x2="108.3" y2="38" stroke="currentColor" stroke-width="9"></line></svg><span class="brand-logo-text">Beyond <span class="brand-logo-bracket"><span class="brand-logo-bracket-mark">[</span>Stage Zero<span class="brand-logo-bracket-mark">]</span></span></span></span>`
 
+function mapPreviewMarkup() {
+  return `<div class="map-preview">
+            <div class="map-preview-world">
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/3" width="256" height="256" alt="" fetchpriority="high" style="left:-174.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/5/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-461.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/6/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:-205.51px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/2" width="256" height="256" alt="" decoding="async" style="left:-430.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/3" width="256" height="256" alt="" decoding="async" style="left:-174.56px;top:50.49px" />
+              <img src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/4/7/4" width="256" height="256" alt="" decoding="async" style="left:81.44px;top:50.49px" />
+            </div>
+          </div>`
+}
+
 function renderShell(root) {
+  const preview = root.querySelector('.map-preview')
   root.innerHTML = `
     <div class="app">
       <header class="topbar">
@@ -254,9 +301,9 @@ function renderShell(root) {
             </p>
           </div>
           <div class="masthead-side">
-          <p class="liftoff-target" hidden></p>
+          <p class="liftoff-target">Launch window opens soon · time not yet confirmed by SpaceX</p>
           <p class="estimate-note" hidden></p>
-          <p class="next-event" aria-live="off" hidden></p>
+          <p class="next-event" aria-live="off">Next · SpaceX Flight Director conducts poll and verifies GO for propellant load</p>
           <div class="masthead-actions">
             <button type="button" class="watch-toggle" aria-expanded="false" aria-controls="livestream">
               Watch
@@ -299,7 +346,7 @@ function renderShell(root) {
                     ? "SpaceX's official webcast."
                     : "Live coverage."
                 }
-                <a href="${flight.webcastUrl || SPACEX_WEBCAST}" target="_blank" rel="noreferrer">Open SpaceX's webcast on X ↗</a>.
+                <a href="${flight.webcastUrl || missionPageUrl}" target="_blank" rel="noreferrer">Open SpaceX's webcast on X ↗</a>.
                 Pick another stream below, or paste a YouTube or Twitch link.
               </p>
               <div class="stream-choices" role="group" aria-label="Choose a stream"></div>
@@ -345,7 +392,7 @@ function renderShell(root) {
       </section>
 
       <section class="map-section" aria-label="Starship ${flightLabel} map">
-        <div class="map-skeleton"><p>Acquiring telemetry…</p></div>
+        ${mapPreviewMarkup()}
       </section>
       </div>
 
@@ -787,8 +834,13 @@ function renderShell(root) {
   })
 
   const topbar = document.querySelector('.topbar')
+  let topbarRaf = 0
   const syncTopbar = () => {
-    document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`)
+    if (topbarRaf) return
+    topbarRaf = requestAnimationFrame(() => {
+      topbarRaf = 0
+      document.documentElement.style.setProperty('--topbar-h', `${topbar.offsetHeight}px`)
+    })
   }
   syncTopbar()
   // The bar changes height after web fonts and live readouts arrive (and
@@ -800,6 +852,9 @@ function renderShell(root) {
   window.addEventListener('resize', () => {
     syncTopbar()
   })
+
+  const nextPreview = root.querySelector('.map-preview')
+  if (preview && nextPreview) nextPreview.replaceWith(preview)
 }
 
 function escapeHtml(text) {
@@ -902,7 +957,7 @@ function clearStoredLiftoff() {
   liftoffAtMs = null
   liftoffConfirmed = false
   try {
-    sessionStorage.removeItem(LIFTOFF_AT_KEY)
+    sessionStorage.removeItem(liftoffAtKey())
   } catch {
     /* ignore */
   }
@@ -912,7 +967,7 @@ function confirmLiftoff(atMs) {
   liftoffAtMs = atMs
   liftoffConfirmed = true
   try {
-    sessionStorage.setItem(LIFTOFF_AT_KEY, String(atMs))
+    sessionStorage.setItem(liftoffAtKey(), String(atMs))
   } catch {
     /* ignore */
   }
@@ -992,7 +1047,7 @@ function observePad(state, nowMs) {
 }
 
 /** Still on the countdown, including a frozen T- 0:00:00 after the planned time. */
-let countdownPaused = flight.paused === true
+let countdownPaused = false
 
 /**
  * SpaceX does not always publish live Starship telemetry (Flight 15 has its
@@ -1038,6 +1093,8 @@ function renderLiftoffTarget(state, nowMs) {
         : `Liftoff target <strong>${escapeHtml(when)}</strong>`
   }
   if (text === lastLiftoffTarget) return
+  // Keep the first-paint launch-window line until a real target is known.
+  if (!text && lastLiftoffTarget == null && el.textContent.trim()) return
   lastLiftoffTarget = text
   el.innerHTML = text
   el.hidden = !text
@@ -1727,10 +1784,22 @@ function ensureMap(mapApi, prelaunch) {
     (mapApi.prelaunch && !prelaunch) ||
     !document.getElementById('track-map')
   if (!needsCreate) return mapApi
-  mapSection.innerHTML =
-    '<div class="map-shell"><div id="track-map" class="track-map"></div></div>'
+  // Keep the HTML map preview underneath until Leaflet has painted tiles,
+  // so the first map paint is not thrown away when the live map starts.
+  if (!mapSection.querySelector('.map-preview')) {
+    mapSection.insertAdjacentHTML('afterbegin', mapPreviewMarkup())
+  }
+  mapSection.querySelector('.map-shell')?.remove()
+  mapSection.querySelector('.map-skeleton')?.remove()
+  mapSection.insertAdjacentHTML(
+    'beforeend',
+    '<div class="map-shell"><div id="track-map" class="track-map"></div></div>',
+  )
   const next = createMap(document.getElementById('track-map'), { prelaunch })
   next.prelaunch = prelaunch
+  // Leave the preview under the map. Removing it before it paints hands
+  // Largest Contentful Paint back to the Leaflet tiles, which cannot start
+  // until the map script has run.
   return next
 }
 
@@ -1793,6 +1862,7 @@ function realTrack(coordinates, pad) {
 }
 
 async function mainPostFlight(root) {
+  await Promise.all([loadOrbitApi(), loadTrackerApi()])
   renderShell(root)
   const app = document.querySelector('.app')
   app.classList.add('post-flight')
@@ -1946,10 +2016,25 @@ async function mainPostFlight(root) {
   }
 }
 
+function hydrateStoredFlightState() {
+  liftoffAtMs = readLiftoffAt()
+  liftoffConfirmed = liftoffAtMs != null
+  landedElapsedSeconds = readLandedElapsed()
+  altitudeZeroElapsedSeconds = readAltitudeZero()
+  countdownPaused = flight.paused === true
+}
+
 async function main() {
   const root = document.getElementById('app')
+  await ensureFlight()
+  // Let the HTML map preview paint before the live shell replaces it.
+  await new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  })
+  hydrateStoredFlightState()
   if (isPostFlight()) {
     // Confirm with SpaceX's mission clock before leaving the live page.
+    await loadTrackerApi()
     const feed = await fetchShipTracker(new AbortController().signal).catch(() => null)
     if (isPostFlight(Date.now(), feed?.ship?.current)) {
       await mainPostFlight(root)
@@ -1959,30 +2044,43 @@ async function main() {
   renderShell(root)
 
   try {
-    await loadTrack()
+    await loadTrack({ hazards: false })
   } catch (err) {
-    document.querySelector('.map-skeleton').innerHTML =
-      `<p>${err instanceof Error ? err.message : 'Failed to load path'}</p>`
+    const mapSection = document.querySelector('.map-section')
+    if (mapSection) {
+      mapSection.innerHTML = `<div class="map-skeleton"><p>${err instanceof Error ? err.message : 'Failed to load path'}</p></div>`
+    }
     return
   }
 
   const meta = getMeta()
   let mapApi = ensureMap(null, !meta.hasFlightPath)
   restoreView()
+  const hazardsReady = attachHazards()
+    .then(() => {
+      mapApi.refreshHazards?.()
+    })
+    .catch(() => {})
   let latest = { ship: null, loading: true, error: null, lastMovedAt: null }
 
+  let lastHeavyMs = 0
   const tick = (state) => {
     const nowMs = Date.now()
     renderMissionClock(state, nowMs)
     renderLiftoffTarget(state, nowMs)
     renderLiveReadouts(state)
     renderStatus(state, nowMs)
-    renderTelemetry(state)
-    renderCompare(state)
-    renderSummary(state, nowMs)
+    // Telemetry tables are heavier than the clock; refresh them about once a second.
+    if (nowMs - lastHeavyMs >= 1000) {
+      lastHeavyMs = nowMs
+      renderTelemetry(state)
+      renderCompare(state)
+      renderSummary(state, nowMs)
+    }
   }
 
   tick(latest)
+  await Promise.all([hazardsReady, loadOrbitApi(), loadTrackerApi()])
   const refreshPlannedLiftoff = async () => {
     const info = await fetchFlightInfo()
     if (!info) return
