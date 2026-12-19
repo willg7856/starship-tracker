@@ -1,18 +1,31 @@
 import { getMeta } from './path.js'
 
+const TOPO =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+
 const BASEMAPS = {
   light: {
-    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    labels:
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-    space: '#d7e3ea',
+    base: TOPO,
+    space: '#c5dcea',
   },
   dark: {
-    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    labels:
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+    base: TOPO,
     space: '#07090c',
   },
+}
+
+function rasterPaint(theme) {
+  if (theme !== 'dark') {
+    return {
+      'raster-saturation': -0.12,
+      'raster-contrast': -0.04,
+    }
+  }
+  return {
+    'raster-brightness-min': 0.03,
+    'raster-brightness-max': 0.46,
+    'raster-saturation': -0.18,
+  }
 }
 
 function currentTheme() {
@@ -102,12 +115,6 @@ function rasterStyle(theme) {
         tileSize: 256,
         maxzoom: 16,
       },
-      labels: {
-        type: 'raster',
-        tiles: [tiles.labels],
-        tileSize: 256,
-        maxzoom: 16,
-      },
     },
     layers: [
       {
@@ -115,8 +122,7 @@ function rasterStyle(theme) {
         type: 'background',
         paint: { 'background-color': tiles.space },
       },
-      { id: 'base', type: 'raster', source: 'base' },
-      { id: 'labels', type: 'raster', source: 'labels' },
+      { id: 'base', type: 'raster', source: 'base', paint: rasterPaint(theme) },
     ],
   }
 }
@@ -196,9 +202,19 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
 
   function ensureOverlayLayers() {
     if (map.getSource('hazards')) return
+    map.addSource('night', { type: 'geojson', data: emptyCollection() })
     map.addSource('hazards', { type: 'geojson', data: emptyCollection() })
     map.addSource('paths', { type: 'geojson', data: emptyCollection() })
     map.addSource('points', { type: 'geojson', data: emptyCollection() })
+    map.addLayer({
+      id: 'night-fill',
+      type: 'fill',
+      source: 'night',
+      paint: {
+        'fill-color': '#1b2740',
+        'fill-opacity': 0.34,
+      },
+    })
     map.addLayer({
       id: 'hazards-fill',
       type: 'fill',
@@ -344,9 +360,35 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       }),
     ].filter(Boolean)
 
+    const nightFeatures = []
+    const sunFeatures = []
+    if (view.sun?.nightRing?.length >= 4) {
+      nightFeatures.push({
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [view.sun.nightRing.map(toLngLat)],
+        },
+      })
+    }
+    if (view.sun?.position) {
+      sunFeatures.push(
+        pointFeature(view.sun.position, {
+          kind: 'sun',
+          radius: 7,
+          fill: '#f3d27a',
+          stroke: '#fff6d8',
+        }),
+      )
+    }
+    map.getSource('night')?.setData({ type: 'FeatureCollection', features: nightFeatures })
     map.getSource('hazards')?.setData({ type: 'FeatureCollection', features: hazardFeatures })
     map.getSource('paths')?.setData({ type: 'FeatureCollection', features: pathFeatures })
-    map.getSource('points')?.setData({ type: 'FeatureCollection', features: pointFeatures })
+    map.getSource('points')?.setData({
+      type: 'FeatureCollection',
+      features: [...pointFeatures, ...sunFeatures.filter(Boolean)],
+    })
 
     if (prelaunch && view.launch) {
       if (!padMarker) {
@@ -416,10 +458,18 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     theme = next
     const tiles = BASEMAPS[theme]
     const base = map.getSource('base')
-    const labels = map.getSource('labels')
-    if (base?.setTiles && labels?.setTiles) {
+    if (base?.setTiles) {
       base.setTiles([tiles.base])
-      labels.setTiles([tiles.labels])
+      if (map.getLayer('base')) {
+        const paint = rasterPaint(theme)
+        for (const [key, value] of Object.entries(paint)) {
+          map.setPaintProperty('base', key, value)
+        }
+        if (theme !== 'dark') {
+          map.setPaintProperty('base', 'raster-brightness-min', 0)
+          map.setPaintProperty('base', 'raster-brightness-max', 1)
+        }
+      }
       if (map.getLayer('background')) {
         map.setPaintProperty('background', 'background-color', tiles.space)
       }

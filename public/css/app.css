@@ -682,12 +682,16 @@ select {
   height: min(72vh, 760px);
   min-height: 420px;
   width: 100%;
-  background: #e6e4df;
+  background: #c5dcea;
   font-family: var(--font-body);
 }
 
 .track-map[data-basemap='dark'] {
-  background: #1b1e22;
+  background: #12161c;
+}
+
+.track-map[data-basemap='dark'] .leaflet-tile-pane {
+  filter: brightness(0.5) saturate(0.62);
 }
 
 .map-shell {
@@ -702,6 +706,25 @@ select {
   min-height: 420px;
   width: 100%;
   background: #0b0d0f;
+}
+
+.map-sun-status {
+  position: absolute;
+  z-index: 600;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--toggle-bg);
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  pointer-events: none;
+}
+
+.map-sun-status[hidden] {
+  display: none !important;
 }
 
 .track-globe.is-inactive,
@@ -1143,6 +1166,11 @@ html[data-theme='dark'] .leaflet-control-zoom a:hover {
 
   .map-hazard-legend {
     left: 0.6rem;
+    bottom: 0.6rem;
+  }
+
+  .map-sun-status {
+    right: 0.6rem;
     bottom: 0.6rem;
   }
 }
@@ -2424,6 +2452,12 @@ html.monitoring .topbar-inner {
     right: 0.5rem;
     bottom: 0.5rem;
     min-width: 0;
+  }
+
+  .map-sun-status {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 4.6rem;
   }
 
   .map-camera-controls button {

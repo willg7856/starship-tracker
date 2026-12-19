@@ -6,6 +6,8 @@ import {
 import { thinLatLonPath } from './trail.js'
 import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
 import { createGlobe } from './globe.js'
+import { orbitFixAt } from './orbit.js'
+import { lightStatus, nightRing, sunPosition } from './sun.js'
 
 const FOLLOW_ZOOM = 8
 const PAD_ZOOM = 9
@@ -13,17 +15,12 @@ const ORBIT_FOLLOW_ZOOM = 4
 const PAD_STILL_ALT_M = 1500
 const PAD_STILL_KM = 5
 
+const TOPO =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+
 const BASEMAPS = {
-  light: {
-    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    labels:
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-  },
-  dark: {
-    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    labels:
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-  },
+  light: { base: TOPO, labels: null },
+  dark: { base: TOPO, labels: null },
 }
 
 function currentTheme() {
@@ -165,6 +162,13 @@ export function createMap(container, { prelaunch = false } = {}) {
   let latestAltitude = null
   // Off by default: the zones cover a lot of ocean. The toggle shows them.
   let showHazards = false
+  const SUN_KEY = 'bsz-map-sun'
+  let showSun = false
+  try {
+    showSun = localStorage.getItem(SUN_KEY) === '1'
+  } catch {
+    /* private mode keeps the sun overlay off */
+  }
   let fittedCamera = null
   let latestLive = null
   let latestFullPath = []
@@ -183,6 +187,8 @@ export function createMap(container, { prelaunch = false } = {}) {
     launch: [],
     landing: [],
     plannedLanding: [],
+    night: [],
+    sun: [],
   }
 
   // Canonical geometry (unwrapped, primary world). Rebuild wraps from these.
@@ -245,12 +251,15 @@ export function createMap(container, { prelaunch = false } = {}) {
     const tiles = BASEMAPS[theme]
     if (baseLayer) map.removeLayer(baseLayer)
     if (labelLayer) map.removeLayer(labelLayer)
+    labelLayer = null
     baseLayer = L.tileLayer(tiles.base, { maxZoom: 16, maxNativeZoom: 16 }).addTo(map)
-    labelLayer = L.tileLayer(tiles.labels, {
-      maxZoom: 16,
-      maxNativeZoom: 16,
-      pane: 'basemapLabels',
-    }).addTo(map)
+    if (tiles.labels) {
+      labelLayer = L.tileLayer(tiles.labels, {
+        maxZoom: 16,
+        maxNativeZoom: 16,
+        pane: 'basemapLabels',
+      }).addTo(map)
+    }
     basemapTheme = theme
     container.dataset.basemap = theme
   }
@@ -258,7 +267,10 @@ export function createMap(container, { prelaunch = false } = {}) {
   map.createPane('basemapLabels')
   map.getPane('basemapLabels').style.zIndex = 350
   applyBasemap()
-  const themeObserver = new MutationObserver(applyBasemap)
+  const themeObserver = new MutationObserver(() => {
+    applyBasemap()
+    rebuildSun()
+  })
   themeObserver.observe(document.documentElement, {
     attributes: true,
     attributeFilter: ['data-theme'],
@@ -340,6 +352,75 @@ export function createMap(container, { prelaunch = false } = {}) {
       marker.addTo(map)
       bucket.push(marker)
     }
+  }
+
+  function shipLightFix() {
+    if (source.ship?.latlng) {
+      return {
+        lat: source.ship.latlng[0],
+        lon: source.ship.latlng[1],
+        altM: Number.isFinite(latestAltitude) ? latestAltitude : 0,
+      }
+    }
+    return {
+      lat: meta.launchPad.lat,
+      lon: meta.launchPad.lon,
+      altM: 0,
+    }
+  }
+
+  function futureShipFix(ms) {
+    const orbit = orbitFixAt(ms)
+    if (orbit) return orbit
+    const here = shipLightFix()
+    if (here.altM > 1500) return null
+    return { latitude: here.lat, longitude: here.lon, altitude: here.altM }
+  }
+
+  function rebuildSun() {
+    clearLayerList(map, layers.night)
+    clearLayerList(map, layers.sun)
+    if (!showSun) {
+      syncSunStatus(null)
+      return
+    }
+    const now = new Date()
+    const ring = nightRing(now)
+    const sun = sunPosition(now)
+    for (const offset of activeWraps) {
+      layers.night.push(
+        L.polygon(shiftLatLngs(ring, offset), {
+          color: '#d7c48a',
+          weight: 1,
+          opacity: 0.55,
+          fillColor: '#1b2740',
+          fillOpacity: currentTheme() === 'dark' ? 0.42 : 0.28,
+          interactive: false,
+          renderer: vectorRenderer,
+        }).addTo(map),
+      )
+      layers.sun.push(
+        L.circleMarker(shiftLatLng([sun.lat, sun.lon], offset), {
+          radius: 7,
+          color: '#fff6d8',
+          fillColor: '#f3d27a',
+          fillOpacity: 0.95,
+          weight: 2,
+          interactive: false,
+          renderer: vectorRenderer,
+        }).addTo(map),
+      )
+    }
+    const here = shipLightFix()
+    syncSunStatus(
+      lightStatus({
+        lat: here.lat,
+        lon: here.lon,
+        altM: here.altM,
+        date: now,
+        futureFix: futureShipFix,
+      }),
+    )
   }
 
   function rebuildHazards() {
@@ -523,6 +604,7 @@ export function createMap(container, { prelaunch = false } = {}) {
     if (!force && sameWraps(next, activeWraps)) return
     activeWraps = next
     rebuildHazards()
+    rebuildSun()
     rebuildStaticMarkers()
     rebuildPaths()
     rebuildShip()
@@ -539,6 +621,26 @@ export function createMap(container, { prelaunch = false } = {}) {
     legendEl.hidden = true
     legendEl.setAttribute('aria-hidden', 'true')
     shell.append(legendEl)
+  }
+
+  let sunStatusEl = shell?.querySelector('.map-sun-status')
+  if (!sunStatusEl && shell) {
+    sunStatusEl = document.createElement('div')
+    sunStatusEl.className = 'map-sun-status'
+    sunStatusEl.hidden = true
+    sunStatusEl.setAttribute('aria-live', 'polite')
+    shell.append(sunStatusEl)
+  }
+
+  function syncSunStatus(status) {
+    if (!sunStatusEl) return
+    if (!showSun || !status) {
+      sunStatusEl.hidden = true
+      sunStatusEl.textContent = ''
+      return
+    }
+    sunStatusEl.hidden = false
+    sunStatusEl.textContent = status.label
   }
 
   function syncHazardLegend() {
@@ -580,6 +682,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       (getNoticePolygons().length
         ? '<button type="button" data-hazards="toggle" aria-pressed="false">Hazards</button>'
         : '') +
+      '<button type="button" data-sun="toggle" aria-pressed="false" title="Show the Sun, day and night, and when the ship next crosses">Sun</button>' +
       '<button type="button" data-starlink="toggle" aria-pressed="false" hidden title="Show the Starlink satellites the ship deployed">Starlinks</button>'
     shell.append(cameraEl)
     cameraEl.addEventListener('click', (e) => {
@@ -589,6 +692,20 @@ export function createMap(container, { prelaunch = false } = {}) {
         starlinkBtn.classList.toggle('active', showStarlink)
         starlinkBtn.setAttribute('aria-pressed', String(showStarlink))
         rebuildStarlink()
+        syncGlobe()
+        return
+      }
+      const sunBtn = e.target.closest('button[data-sun]')
+      if (sunBtn) {
+        showSun = !showSun
+        try {
+          localStorage.setItem(SUN_KEY, showSun ? '1' : '0')
+        } catch {
+          /* ignore */
+        }
+        sunBtn.classList.toggle('active', showSun)
+        sunBtn.setAttribute('aria-pressed', String(showSun))
+        rebuildSun()
         syncGlobe()
         return
       }
@@ -626,6 +743,11 @@ export function createMap(container, { prelaunch = false } = {}) {
     cameraEl.querySelectorAll('button[data-view]').forEach((b) => {
       b.classList.toggle('active', b.dataset.view === view)
     })
+    const sunBtn = cameraEl.querySelector('button[data-sun]')
+    if (sunBtn) {
+      sunBtn.classList.toggle('active', showSun)
+      sunBtn.setAttribute('aria-pressed', String(showSun))
+    }
   }
 
   const globeEl = shell?.querySelector('#track-globe')
@@ -686,6 +808,12 @@ export function createMap(container, { prelaunch = false } = {}) {
       ascent: source.ascent,
       reentry: source.reentry,
       hazards: showHazards ? notices : [],
+      sun: showSun
+        ? {
+            position: [sunPosition().lat, sunPosition().lon],
+            nightRing: nightRing(),
+          }
+        : null,
     })
   }
 
@@ -859,6 +987,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       if (!ship?.current) {
         rebuildPaths()
         rebuildShip()
+        rebuildSun()
         rebuildAllWraps(false)
         syncGlobe()
         map.invalidateSize()
@@ -948,6 +1077,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       rebuildStaticMarkers()
       rebuildPaths()
       rebuildShip()
+      rebuildSun()
       applyCamera(false)
       syncGlobe()
       map.invalidateSize()
