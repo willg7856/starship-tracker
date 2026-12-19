@@ -1,4 +1,5 @@
 import { getMeta } from './path.js'
+import { bindTrackpadZoom, zoomFromPinch } from './trackpad-zoom.js'
 
 const TOPO =
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
@@ -182,6 +183,17 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     scrollZoom: false,
   })
   map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), 'top-left')
+  const unbindTrackpadZoom = bindTrackpadZoom(container, (delta, event) => {
+    const rect = map.getCanvas().getBoundingClientRect()
+    const point = [event.clientX - rect.left, event.clientY - rect.top]
+    const next = zoomFromPinch(map.getZoom(), delta, map.getMinZoom(), map.getMaxZoom())
+    const around = map.unproject(point)
+    if (around.lat < -90 || around.lat > 90) {
+      map.setZoom(next)
+      return
+    }
+    map.easeTo({ zoom: next, around, duration: 0 })
+  })
 
   function applySky() {
     try {
@@ -543,6 +555,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       refresh()
     },
     destroy() {
+      unbindTrackpadZoom()
       themeObserver.disconnect()
       padMarker?.remove()
       map.remove()
