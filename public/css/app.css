@@ -2481,7 +2481,6 @@ html:not([data-theme='dark']) .masthead-title-meta {
 
 /* Post-flight mode: summary and the flown path only. */
 .post-flight .map-camera-controls [data-starlink],
-.post-flight .map-camera-controls [data-all-starlinks],
 .post-flight .map-camera-controls [data-hazards] {
   display: none !important;
 }

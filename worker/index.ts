@@ -1,7 +1,6 @@
 import { discoverFlight, fetchSpaceXTracker } from '../api/_flight.js'
 import { discoverOrbits } from '../api/_orbit.js'
 import { discoverHazards } from '../api/_hazards.js'
-import { starlinkTles } from '../api/_starlinks.js'
 
 type Env = { ASSETS: Fetcher }
 
@@ -173,18 +172,6 @@ export default {
 
     if (pathname === '/api/ship-trail') {
       return proxyDiscovered('trajectoryUrl', 'public, max-age=15, s-maxage=15, stale-while-revalidate=60', 'Ship trail')
-    }
-
-    if (pathname === '/api/starlinks') {
-      const data = await starlinkTles()
-      if (!data) return Response.json({ error: 'Starlink orbits unavailable' }, { status: 502 })
-      return new Response(data.body, {
-        headers: {
-          'Content-Type': 'text/plain; charset=utf-8',
-          'X-Satellite-Count': String(data.count),
-          'Cache-Control': 'public, max-age=3600, s-maxage=7200, stale-while-revalidate=86400',
-        },
-      })
     }
 
     if (pathname === '/api/hazards') {
