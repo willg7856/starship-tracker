@@ -610,8 +610,6 @@ export function createMap(container, { prelaunch = false } = {}) {
     rebuildShip()
   }
 
-  rebuildAllWraps(true)
-
   const shell = container.closest('.map-shell') || container.parentElement
 
   let legendEl = shell?.querySelector('.map-hazard-legend')
@@ -642,6 +640,8 @@ export function createMap(container, { prelaunch = false } = {}) {
     sunStatusEl.hidden = false
     sunStatusEl.textContent = status.label
   }
+
+  rebuildAllWraps(true)
 
   function syncHazardLegend() {
     if (!legendEl) return
