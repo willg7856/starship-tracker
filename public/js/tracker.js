@@ -29,12 +29,13 @@ const POLL_MS = 2_000
 const IDLE_POLL_MS = 10_000
 // The Space Notices trail only changes when there is real flight data.
 const SHIP_TRAIL_POLL_MS = 120_000
-const SHIP_KEY = shipKey
-const LAST_FIX_KEY = flightStorageKey('last-fix-v1')
+function lastFixKey() {
+  return flightStorageKey('last-fix-v1')
+}
 
 function readLastFix() {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(LAST_FIX_KEY) || 'null')
+    const saved = JSON.parse(sessionStorage.getItem(lastFixKey()) || 'null')
     return saved && Number.isFinite(saved.gps_time) ? saved : null
   } catch {
     return null
@@ -80,7 +81,7 @@ function withDerivedSpeed(current) {
   if (!lastSpeedFix || newer) {
     lastSpeedFix = { ...fix, derivedSpeed: lastDerivedSpeed }
     try {
-      sessionStorage.setItem(LAST_FIX_KEY, JSON.stringify(lastSpeedFix))
+      sessionStorage.setItem(lastFixKey(), JSON.stringify(lastSpeedFix))
     } catch {
       /* ignore */
     }
@@ -95,7 +96,7 @@ function withDerivedSpeed(current) {
  */
 function pickShip(raw) {
   if (!raw || typeof raw !== 'object') return null
-  if (SHIP_KEY && raw[SHIP_KEY]?.current) return raw[SHIP_KEY]
+  if (shipKey && raw[shipKey]?.current) return raw[shipKey]
   const ships = Object.entries(raw).filter(
     ([key, value]) => /^ship\d+$/i.test(key) && value?.current,
   )

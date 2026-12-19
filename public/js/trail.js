@@ -8,7 +8,9 @@ import {
   speedBetweenFixes,
 } from './utils.js'
 
-const STORAGE_KEY = flightStorageKey('live-trail-v1')
+function storageKey() {
+  return flightStorageKey('live-trail-v1')
+}
 const MAX_POINTS = 20_000
 const MIN_MOVE_M = 40
 
@@ -324,7 +326,7 @@ export function mergeTrailAhead(history, local) {
 
 export function loadLiveTrail() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -347,7 +349,7 @@ export function loadLiveTrail() {
 export function saveLiveTrail(points) {
   try {
     localStorage.setItem(
-      STORAGE_KEY,
+      storageKey(),
       JSON.stringify(thinTrail(pruneToLiveWindow(points)).slice(-MAX_POINTS)),
     )
   } catch {

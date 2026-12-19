@@ -13,7 +13,7 @@ Open pages reload themselves when a new version is deployed (`build` in `/api/fl
 
 ## Stack
 
-- Static ES modules + Leaflet (CDN) in `public/`; vendored `satellite.js` and `polygon-clipping` in `public/js/vendor/`
+- Static ES modules + self-hosted Leaflet in `public/`; vendored `satellite.js` and `polygon-clipping` in `public/js/vendor/`
 - Vercel serverless API routes in `api/`
 
 ## Deploy (Vercel)

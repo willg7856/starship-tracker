@@ -13,13 +13,31 @@
   },
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|js/|css/|data/|favicon|icons/|sw.js|offline.html|manifest.webmanifest|og-image|robots.txt|sitemap.xml).*)",
+      "source": "/((?!api/|_vercel/|js/|css/|data/|fonts/|favicon|icons/|sw.js|offline.html|manifest.webmanifest|og-image|robots.txt|sitemap.xml).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
     {
+      "source": "/(js|css)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/js/vendor/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+        }
+      ]
+    },
+    {
+      "source": "/fonts/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

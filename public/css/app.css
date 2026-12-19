@@ -106,7 +106,6 @@ select {
   background: var(--ignition);
   flex-shrink: 0;
   transform-origin: left center;
-  animation: brand-mark-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .brand-name {
@@ -136,7 +135,6 @@ select {
   border-bottom: 1px solid var(--line);
   background: var(--masthead-bg);
   backdrop-filter: blur(8px);
-  animation: masthead-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .masthead-inner {
@@ -617,7 +615,6 @@ select {
   position: relative;
   background: var(--map-wash);
   border-bottom: 1px solid var(--line);
-  animation: map-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
 }
 
 .map-skeleton {

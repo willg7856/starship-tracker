@@ -4,8 +4,13 @@ import {
   getNoticePolygons,
 } from './path.js'
 import { thinLatLonPath } from './trail.js'
-import { allStarlinkPositions, loadAllStarlinks } from './starlinks-all.js'
 import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
+
+let starlinkLayer = null
+function loadStarlinkLayer() {
+  if (!starlinkLayer) starlinkLayer = import('./starlinks-all.js')
+  return starlinkLayer
+}
 
 const FOLLOW_ZOOM = 8
 const ORBIT_FOLLOW_ZOOM = 4
@@ -118,7 +123,7 @@ function sameWraps(a, b) {
 export function createMap(container, { prelaunch = false } = {}) {
   const meta = getMeta()
   const paths = buildFlightPath()
-  const notices = getNoticePolygons()
+  let notices = getNoticePolygons()
   /**
    * follow: keep the ship centred every update (zoom is the viewer's).
    * wide: fit the whole flight. free: the viewer dragged the map.
@@ -198,6 +203,7 @@ export function createMap(container, { prelaunch = false } = {}) {
     zoomSnap: 0.1,
     zoomDelta: 0.5,
     scrollWheelZoom: true,
+    fadeAnimation: false,
   }).setView(initialCenter, prelaunch ? 7 : FOLLOW_ZOOM)
 
   L.tileLayer(
@@ -417,6 +423,7 @@ export function createMap(container, { prelaunch = false } = {}) {
     }
     btn.textContent = 'Loading…'
     try {
+      const { loadAllStarlinks, allStarlinkPositions } = await loadStarlinkLayer()
       const count = await loadAllStarlinks()
       if (!showAll) return
       btn.textContent = `All Starlinks · ${count.toLocaleString('en-US')}`
@@ -836,6 +843,19 @@ export function createMap(container, { prelaunch = false } = {}) {
       rebuildShip()
       applyCamera(false)
       map.invalidateSize()
+    },
+    refreshHazards() {
+      notices = getNoticePolygons()
+      if (notices.length && cameraEl && !cameraEl.querySelector('button[data-hazards]')) {
+        const starlinkBtn = cameraEl.querySelector('button[data-starlink]')
+        const hazardBtn = document.createElement('button')
+        hazardBtn.type = 'button'
+        hazardBtn.dataset.hazards = 'toggle'
+        hazardBtn.setAttribute('aria-pressed', 'false')
+        hazardBtn.textContent = 'Hazards'
+        cameraEl.insertBefore(hazardBtn, starlinkBtn)
+      }
+      rebuildHazards()
     },
   }
 }
