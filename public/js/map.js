@@ -7,20 +7,47 @@ import { thinLatLonPath } from './trail.js'
 import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
 
 const FOLLOW_ZOOM = 8
+const PAD_ZOOM = 9
 const ORBIT_FOLLOW_ZOOM = 4
 const PAD_STILL_ALT_M = 1500
 const PAD_STILL_KM = 5
 
-function hazardStyle(notice) {
-  const text = `${notice.name || ''} ${notice.type || ''}`.toUpperCase()
-  const isReentry =
+const BASEMAPS = {
+  light: {
+    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    labels:
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  },
+  dark: {
+    base: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    labels:
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  },
+}
+
+function currentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+}
+
+function hazardKind(notice) {
+  const text = `${notice.id || ''} ${notice.name || ''} ${notice.type || ''}`.toUpperCase()
+  if (text.includes('CONTINGENCY')) return 'contingency'
+  if (
     text.includes('RE-ENTRY') ||
     text.includes('REENTRY') ||
     text.includes('SPLASHDOWN') ||
     text.includes('RETURN') ||
     text.includes('DEORBIT')
+  ) {
+    return 'reentry'
+  }
+  return 'launch'
+}
+
+function hazardStyle(notice) {
+  const kind = hazardKind(notice)
   // Backup return areas, only used if the ship cannot come home: dashed.
-  if (text.includes('CONTINGENCY')) {
+  if (kind === 'contingency') {
     return {
       color: '#b45309',
       fillColor: '#e0a045',
@@ -31,7 +58,7 @@ function hazardStyle(notice) {
     }
   }
   // Merged unions use a single outline — no internal section borders.
-  if (isReentry) {
+  if (kind === 'reentry') {
     return {
       color: '#b45309',
       fillColor: '#e0a045',
@@ -123,7 +150,8 @@ export function createMap(container, { prelaunch = false } = {}) {
    * wide: fit the whole flight. free: the viewer dragged the map.
    * @type {'follow' | 'wide' | 'free'}
    */
-  let camera = prelaunch ? 'wide' : 'follow'
+  // Pre-launch watches the pad. Wide still fits the whole flight on request.
+  let camera = 'follow'
   // Until the viewer picks a camera, switch to Follow once the ship flies.
   let viewerChoseCamera = false
   let latestAltitude = null
@@ -197,12 +225,36 @@ export function createMap(container, { prelaunch = false } = {}) {
     zoomSnap: 0.1,
     zoomDelta: 0.5,
     scrollWheelZoom: true,
-  }).setView(initialCenter, prelaunch ? 7 : FOLLOW_ZOOM)
+  }).setView(initialCenter, prelaunch ? PAD_ZOOM : FOLLOW_ZOOM)
 
-  L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 18 },
-  ).addTo(map)
+  let baseLayer = null
+  let labelLayer = null
+  let basemapTheme = null
+
+  function applyBasemap() {
+    const theme = currentTheme()
+    if (theme === basemapTheme && baseLayer) return
+    const tiles = BASEMAPS[theme]
+    if (baseLayer) map.removeLayer(baseLayer)
+    if (labelLayer) map.removeLayer(labelLayer)
+    baseLayer = L.tileLayer(tiles.base, { maxZoom: 16, maxNativeZoom: 16 }).addTo(map)
+    labelLayer = L.tileLayer(tiles.labels, {
+      maxZoom: 16,
+      maxNativeZoom: 16,
+      pane: 'basemapLabels',
+    }).addTo(map)
+    basemapTheme = theme
+    container.dataset.basemap = theme
+  }
+
+  map.createPane('basemapLabels')
+  map.getPane('basemapLabels').style.zIndex = 350
+  applyBasemap()
+  const themeObserver = new MutationObserver(applyBasemap)
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
 
   // Canvas is more reliable for many wrapped polygons than SVG.
   const vectorRenderer = L.canvas({ padding: 0.75 })
@@ -266,13 +318,19 @@ export function createMap(container, { prelaunch = false } = {}) {
     }
   }
 
-  function addMarkerCopies(latlng, icon, popupHtml, bucket) {
+  function addMarkerCopies(latlng, icon, popupHtml, bucket, tooltip) {
     for (const offset of activeWraps) {
-      bucket.push(
-        L.marker(shiftLatLng(latlng, offset), { icon })
-          .bindPopup(popupHtml)
-          .addTo(map),
-      )
+      const marker = L.marker(shiftLatLng(latlng, offset), { icon }).bindPopup(popupHtml)
+      if (tooltip) {
+        marker.bindTooltip(tooltip, {
+          permanent: true,
+          direction: 'right',
+          offset: [8, 0],
+          className: 'pad-label',
+        })
+      }
+      marker.addTo(map)
+      bucket.push(marker)
     }
   }
 
@@ -299,9 +357,19 @@ export function createMap(container, { prelaunch = false } = {}) {
         launchIcon,
         source.launch.popup,
         layers.launch,
+        prelaunch ? meta.launchPad.label : null,
       )
     }
-    if (source.plannedLanding) {
+    const plannedAtPad =
+      source.plannedLanding &&
+      source.launch &&
+      haversineKm(
+        source.launch.latlng[0],
+        source.launch.latlng[1],
+        source.plannedLanding.latlng[0],
+        source.plannedLanding.latlng[1],
+      ) < 1
+    if (source.plannedLanding && !plannedAtPad) {
       addMarkerCopies(
         source.plannedLanding.latlng,
         landingIcon,
@@ -456,6 +524,40 @@ export function createMap(container, { prelaunch = false } = {}) {
 
   const shell = container.closest('.map-shell') || container.parentElement
 
+  let legendEl = shell?.querySelector('.map-hazard-legend')
+  if (!legendEl && shell) {
+    legendEl = document.createElement('div')
+    legendEl.className = 'map-hazard-legend'
+    legendEl.hidden = true
+    legendEl.setAttribute('aria-hidden', 'true')
+    shell.append(legendEl)
+  }
+
+  function syncHazardLegend() {
+    if (!legendEl) return
+    if (!showHazards || !notices.length) {
+      legendEl.hidden = true
+      legendEl.setAttribute('aria-hidden', 'true')
+      legendEl.replaceChildren()
+      return
+    }
+    const kinds = new Set(notices.map(hazardKind))
+    const rows = [
+      kinds.has('launch')
+        ? '<li><span class="map-hazard-swatch launch"></span>Launch / ascent</li>'
+        : '',
+      kinds.has('reentry')
+        ? '<li><span class="map-hazard-swatch reentry"></span>Re-entry / return</li>'
+        : '',
+      kinds.has('contingency')
+        ? '<li><span class="map-hazard-swatch contingency"></span>Contingency return</li>'
+        : '',
+    ].join('')
+    legendEl.innerHTML = `<p>Hazard areas</p><ul>${rows}</ul>`
+    legendEl.hidden = false
+    legendEl.setAttribute('aria-hidden', 'false')
+  }
+
   let cameraEl = shell?.querySelector('.map-camera-controls')
   if (!cameraEl && shell) {
     cameraEl = document.createElement('div')
@@ -485,6 +587,7 @@ export function createMap(container, { prelaunch = false } = {}) {
         hazardBtn.classList.toggle('active', showHazards)
         hazardBtn.setAttribute('aria-pressed', String(showHazards))
         rebuildHazards()
+        syncHazardLegend()
         if (camera === 'wide') {
           fittedCamera = null
           applyCamera(true)
@@ -555,7 +658,14 @@ export function createMap(container, { prelaunch = false } = {}) {
     if (camera === 'free') return
 
     if (camera === 'follow') {
-      if (!latestLive) return
+      if (!latestLive) {
+        if (!prelaunch) return
+        const pad = [meta.launchPad.lat, meta.launchPad.lon]
+        if (!force && fittedCamera === 'follow') return
+        fittedCamera = 'follow'
+        map.setView(pad, PAD_ZOOM, { animate: !force, duration: 0.5 })
+        return
+      }
       const target = nearestCopy(latestLive)
       if (!force && fittedCamera === 'follow') {
         // Keep the viewer's zoom; just keep the ship centred.
@@ -592,7 +702,7 @@ export function createMap(container, { prelaunch = false } = {}) {
             ? [meta.landingFix.lat, meta.landingFix.lon]
             : [meta.launchPad.lat, meta.launchPad.lon],
         ]
-    setCamera('wide', true)
+    setCamera('follow', true)
   }
 
   // Only a drag means the viewer wants to look elsewhere. Zooming (buttons,
@@ -610,6 +720,10 @@ export function createMap(container, { prelaunch = false } = {}) {
   })
 
   return {
+    destroy() {
+      themeObserver.disconnect()
+      map.remove()
+    },
     update({ ship, liveTrail = [], plannedPath = null, booster = null, starlink = null }) {
       const shipName = meta.vehicle || 'Starship'
       const apart = Number.isFinite(starlink?.distanceKm)

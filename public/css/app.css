@@ -10,8 +10,8 @@
   --signal: #0f7a5a;
   --warn: #b45309;
   --danger: #b42318;
-  --map-wash: #dfe6ea;
-  --map-wash-deep: #d5dde3;
+  --map-wash: #e6e4df;
+  --map-wash-deep: #d9d6d0;
   --body-glow: rgba(226, 74, 18, 0.06);
   --body-top: #f7f8f6;
   --body-bottom: #eceeea;
@@ -45,8 +45,8 @@ html[data-theme='dark'] {
   --signal: #3dba86;
   --warn: #e0a045;
   --danger: #f07167;
-  --map-wash: #1c2228;
-  --map-wash-deep: #151a1f;
+  --map-wash: #1b1e22;
+  --map-wash-deep: #14171a;
   --body-glow: rgba(255, 106, 43, 0.08);
   --body-top: #101318;
   --body-bottom: #0c0e12;
@@ -678,8 +678,93 @@ select {
   height: min(72vh, 760px);
   min-height: 420px;
   width: 100%;
-  background: var(--map-wash);
+  background: #e6e4df;
   font-family: var(--font-body);
+}
+
+.track-map[data-basemap='dark'] {
+  background: #1b1e22;
+}
+
+.map-hazard-legend {
+  position: absolute;
+  z-index: 500;
+  left: 0.85rem;
+  bottom: 0.85rem;
+  min-width: 10.5rem;
+  padding: 0.55rem 0.7rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--toggle-bg);
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.map-hazard-legend[hidden] {
+  display: none !important;
+}
+
+.map-hazard-legend p {
+  margin: 0 0 0.35rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.map-hazard-legend ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.28rem;
+}
+
+.map-hazard-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+
+.map-hazard-swatch {
+  width: 0.85rem;
+  height: 0.55rem;
+  flex-shrink: 0;
+  border: 1px solid #c2410c;
+  background: rgba(255, 90, 31, 0.28);
+}
+
+.map-hazard-swatch.reentry {
+  border-color: #b45309;
+  background: rgba(224, 160, 69, 0.38);
+}
+
+.map-hazard-swatch.contingency {
+  border-color: #b45309;
+  border-style: dashed;
+  background: rgba(224, 160, 69, 0.18);
+}
+
+.leaflet-tooltip.pad-label {
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--ignition) 55%, transparent);
+  border-radius: 0;
+  background: var(--toggle-bg);
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: none;
+}
+
+.leaflet-tooltip.pad-label::before {
+  display: none;
 }
 
 @keyframes map-in {
@@ -709,8 +794,12 @@ select {
 }
 
 .leaflet-control-zoom a:hover {
-  background: #fff !important;
+  background: var(--paper-raised) !important;
   color: var(--ignition) !important;
+}
+
+html[data-theme='dark'] .leaflet-control-zoom a:hover {
+  background: #1a1d24 !important;
 }
 
 .track-map.leaflet-zoom-anim .leaflet-zoom-animated {
@@ -994,6 +1083,11 @@ select {
   .map-camera-controls {
     top: 0.7rem;
     right: 0.7rem;
+  }
+
+  .map-hazard-legend {
+    left: 0.6rem;
+    bottom: 0.6rem;
   }
 }
 
@@ -2265,6 +2359,13 @@ html.monitoring .topbar-inner {
     top: 0.6rem;
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  .map-hazard-legend {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    min-width: 0;
   }
 
   .map-camera-controls button {
