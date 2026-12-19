@@ -46,20 +46,20 @@ function terminatorLat(lon, sun) {
 }
 
 /** Night-side ring as [lat, lon] pairs, closed through the dark pole. */
-export function nightRing(date = new Date()) {
+export function nightRing(date = new Date(), lonMin = -180, lonMax = 180) {
   const sun = sunPosition(date)
   const ring = []
+  const pole = sun.lat >= 0 ? -85 : 85
   if (Math.abs(sun.lat) < 0.35) {
     const west = wrapLon(sun.lon + 90)
     const east = wrapLon(sun.lon - 90)
-    ring.push([90, west], [90, east], [-90, east], [-90, west], [90, west])
+    ring.push([pole, west], [pole, east], [-pole, east], [-pole, west], [pole, west])
     return ring
   }
-  for (let lon = -180; lon <= 180; lon += 2) {
+  for (let lon = lonMin; lon <= lonMax; lon += 2) {
     ring.push([terminatorLat(lon, sun), lon])
   }
-  const pole = sun.lat >= 0 ? -90 : 90
-  ring.push([pole, 180], [pole, -180], ring[0])
+  ring.push([pole, lonMax], [pole, lonMin], ring[0])
   return ring
 }
 
