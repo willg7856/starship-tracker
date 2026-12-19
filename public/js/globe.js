@@ -420,7 +420,12 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
         const el = document.createElement('div')
         el.className = 'globe-pad-label'
         el.textContent = meta.launchPad.label || 'Starbase'
-        padMarker = new window.maplibregl.Marker({ element: el, anchor: 'left', offset: [10, 0] })
+        padMarker = new window.maplibregl.Marker({
+          element: el,
+          anchor: 'left',
+          offset: [10, 0],
+          opacityWhenCovered: 0,
+        })
           .setLngLat(toLngLat(view.launch))
           .addTo(map)
       } else {
