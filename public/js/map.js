@@ -15,12 +15,12 @@ const ORBIT_FOLLOW_ZOOM = 4
 const PAD_STILL_ALT_M = 1500
 const PAD_STILL_KM = 5
 
-const TOPO =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+const STREET =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
 
 const BASEMAPS = {
-  light: { base: TOPO, labels: null },
-  dark: { base: TOPO, labels: null },
+  light: { base: STREET, labels: null },
+  dark: { base: STREET, labels: null },
 }
 
 function currentTheme() {
@@ -252,11 +252,11 @@ export function createMap(container, { prelaunch = false } = {}) {
     if (baseLayer) map.removeLayer(baseLayer)
     if (labelLayer) map.removeLayer(labelLayer)
     labelLayer = null
-    baseLayer = L.tileLayer(tiles.base, { maxZoom: 16, maxNativeZoom: 16 }).addTo(map)
+    baseLayer = L.tileLayer(tiles.base, { maxZoom: 18, maxNativeZoom: 18 }).addTo(map)
     if (tiles.labels) {
       labelLayer = L.tileLayer(tiles.labels, {
-        maxZoom: 16,
-        maxNativeZoom: 16,
+        maxZoom: 18,
+        maxNativeZoom: 18,
         pane: 'basemapLabels',
       }).addTo(map)
     }

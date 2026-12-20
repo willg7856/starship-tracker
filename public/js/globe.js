@@ -1,22 +1,22 @@
 import { getMeta } from './path.js'
 
-const TOPO =
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+const STREET =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
 
 const BASEMAPS = {
   light: {
-    base: TOPO,
+    base: STREET,
     space: '#c5dcea',
   },
   dark: {
-    base: TOPO,
+    base: STREET,
     space: '#07090c',
   },
 }
 
 function rasterPaint() {
   return {
-    'raster-saturation': -0.04,
+    'raster-saturation': 0,
     'raster-contrast': 0,
     'raster-brightness-min': 0,
     'raster-brightness-max': 1,
@@ -114,7 +114,7 @@ function rasterStyle(theme) {
         type: 'raster',
         tiles: [tiles.base],
         tileSize: 256,
-        maxzoom: 16,
+        maxzoom: 18,
       },
     },
     layers: [
