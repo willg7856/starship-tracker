@@ -1533,7 +1533,7 @@ html[data-theme='dark'] {
   text-transform: uppercase;
 }
 
-/* Buttons: orange primary (Watch) like "Support us", outline secondary. */
+/* Buttons: orange primary is Fullscreen, outline secondary for Watch and theme. */
 .watch-toggle,
 .theme-toggle {
   min-height: 2.1rem;
@@ -1545,34 +1545,24 @@ html[data-theme='dark'] {
   text-transform: uppercase;
 }
 
-.watch-toggle {
-  border-color: var(--ignition-strong);
-  background: #ff5a1f;
-  color: #ffffff;
-}
-
-.watch-toggle:hover {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.watch-toggle.active {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-
+.watch-toggle,
 .theme-toggle {
   background: transparent;
   border-color: var(--line);
   color: var(--ink);
 }
 
+.watch-toggle:hover,
 .theme-toggle:hover {
   background: transparent;
   border-color: var(--ink);
   color: var(--ink);
+}
+
+.watch-toggle.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 /* Section headings: sans headline like the main site. */
@@ -1828,24 +1818,39 @@ html[data-theme='dark'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.1rem;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  gap: 0.45rem;
+  min-height: 2.45rem;
+  padding: 0.5rem 1.05rem;
+  border: 1px solid var(--ignition-strong, #ff5a1f);
+  background: #ff5a1f;
+  color: #ffffff;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.monitor-toggle-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
 }
 
 .monitor-toggle:hover {
-  background: #ff5a1f;
-  border-color: #ff5a1f;
-  color: #ffffff;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.fullscreen-hint {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.4;
 }
 
 .monitor-toggle:focus-visible,
@@ -2566,13 +2571,21 @@ html.monitoring .topbar-inner {
 }
 
 /* Readable contrast (WCAG AA) on the small orange text in light mode, and
-   dark text on the orange Watch button; dark mode already passes. */
+   dark text on the orange Fullscreen button; dark mode already passes. */
 html:not([data-theme='dark']) .masthead-title-meta {
   color: #c2410c;
 }
 
-.watch-toggle:not(:hover):not(.active) {
+html:not([data-theme='dark']) .monitor-toggle:not(:hover) {
   color: #0b0d0f;
+}
+
+@media (max-width: 720px) {
+  .monitor-toggle {
+    flex: 1 1 100%;
+    min-height: 2.7rem;
+    font-size: 0.84rem;
+  }
 }
 
 /* Stream picker (Watch panel). */
