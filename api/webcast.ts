@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { webcastPosition } from './_webcast.js'
 
-/** Speed, altitude and mission clock from the live webcast, on the planned path. */
+/** Ship and booster telemetry pulled from the livestream for the whole flight. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })

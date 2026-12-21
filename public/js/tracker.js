@@ -282,6 +282,9 @@ export function startTracker(onChange) {
   let noticesCoordinates = null
 
   function applySharedTrail() {
+    // The livestream already carries the whole flight. The shared notices
+    // track is an older, shorter path and would replace it.
+    if (positionSource === 'webcast') return
     const current = state.ship?.current
     if (!noticesCoordinates || !current) return
     let pad = null
@@ -347,8 +350,8 @@ export function startTracker(onChange) {
   }
 
   /**
-   * No SpaceX telemetry: prefer the live webcast (speed, altitude and mission
-   * clock placed on the planned path). Fall back to the published orbit.
+   * No SpaceX telemetry: use the livestream for the whole flight. Fall back
+   * to the published orbit only when that feed is not live.
    */
   let webcastAt = 0
   async function loadWebcast() {
@@ -364,7 +367,16 @@ export function startTracker(onChange) {
       positionSource = 'webcast'
       state.error = null
       hasLoaded = true
-      state.liveTrail = Array.isArray(body.trail) && body.trail.length ? body.trail : [fix]
+      let trail = Array.isArray(body.trail) && body.trail.length ? body.trail : [fix]
+      // One short read (the recent tail only) must not erase the path flown so far.
+      if (
+        Array.isArray(state.liveTrail) &&
+        state.liveTrail.length > 20 &&
+        trail.length * 2 < state.liveTrail.length
+      ) {
+        trail = state.liveTrail.slice(0, -1).concat(fix)
+      }
+      state.liveTrail = trail
       webcastAt = Date.now()
       return true
     } catch {

@@ -1445,11 +1445,19 @@ function flightProgress(state, current) {
       rows.push([`${word} in`, `${h}:${mm}:${ss}`, 'planned'])
     }
   }
+  if (current.estimated === 'webcast' && (Number.isFinite(current.booster_speed) || Number.isFinite(current.booster_altitude))) {
+    const spd = Number.isFinite(current.booster_speed) ? `${formatSpeedKmh(current.booster_speed)} km/h` : '—'
+    const alt = Number.isFinite(current.booster_altitude) ? `${formatAltitudeKm(current.booster_altitude)} km` : '—'
+    rows.push(['Booster', spd, alt])
+  }
+  if (current.estimated === 'webcast' && current.engines) {
+    rows.push(['Engines', escapeHtml(current.engines), 'lit'])
+  }
   if (state.positionSource === 'spacex' && Number.isFinite(current.gps_time)) {
     const age = Math.max(0, Math.round(Date.now() / 1000 - (current.gps_time + GPS_TO_UNIX_OFFSET - GPS_LEAP_SECONDS)))
     rows.push(['Source', 'SpaceX live', `fix ${age}s old`])
   } else if (current.estimated === 'webcast') {
-    rows.push(['Source', 'SpaceX webcast', 'planned path'])
+    rows.push(['Source', 'Livestream', 'live'])
   } else if (current.estimated) {
     rows.push(['Source', 'Estimate', orbitSource()?.phase === 'orbit' ? 'published orbit' : 'flight plan'])
   }
@@ -1659,9 +1667,11 @@ function renderCompare(state) {
   set('sep', Number.isFinite(sep) ? `${Math.round(sep).toLocaleString('en-US')} km` : '—')
   set(
     'compare-note',
-    ship.estimated
-      ? "The ship's numbers are an estimate right now, so this comparison isn't meaningful until SpaceX's live data returns."
-      : "Ship: SpaceX's live tracker. Starlinks: SpaceX's published orbit for the batch the ship deployed (via Celestrak).",
+    ship.estimated === 'webcast'
+      ? "Ship: pulled from SpaceX's livestream. Starlinks: SpaceX's published orbit for the batch the ship deployed (via Celestrak)."
+      : ship.estimated
+        ? "The ship's numbers are an estimate right now, so this comparison isn't meaningful until SpaceX's live data returns."
+        : "Ship: SpaceX's live tracker. Starlinks: SpaceX's published orbit for the batch the ship deployed (via Celestrak).",
   )
 }
 
@@ -1681,7 +1691,9 @@ function renderStatus(state, nowMs) {
         ? 'Caught (planned time)'
         : estimate.phase === 'reentry'
           ? 'Estimated re-entry'
-          : 'Estimated position'
+          : estimate.phase === 'webcast'
+            ? 'Livestream'
+            : 'Estimated position'
     dataState = 'estimated'
   } else if (!state.loading && updatedAt) {
     // Age of SpaceX's latest position (from its own timestamp), not of our
@@ -1713,7 +1725,7 @@ function currentEstimate(state) {
     return {
       source: 'webcast',
       phase: 'webcast',
-      label: "from SpaceX's live webcast",
+      label: "from SpaceX's livestream",
     }
   }
   return state.positionSource === 'orbit' ? orbitSource() : null
@@ -1729,7 +1741,7 @@ function renderEstimateNote(estimate) {
   el.hidden = !label
   if (estimate?.source === 'webcast') {
     el.textContent =
-      "SpaceX isn't publishing live tracking for this flight. The position follows the planned path, using the speed, altitude and mission clock from SpaceX's live webcast."
+      "Speed, altitude and position are being pulled live from SpaceX's livestream."
   } else {
     el.textContent = label
       ? `SpaceX isn't publishing live tracking for this flight. Position, altitude and speed are estimated ${label}.`
@@ -1739,7 +1751,7 @@ function renderEstimateNote(estimate) {
   if (sub) {
     sub.textContent =
       estimate?.source === 'webcast'
-        ? "Estimated location from SpaceX's live webcast."
+        ? "Pulled live from SpaceX's livestream."
         : label
           ? 'Estimated location from published orbit data.'
           : "Live location from SpaceX's public vehicle tracker."
