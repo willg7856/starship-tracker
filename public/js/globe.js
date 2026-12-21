@@ -388,16 +388,6 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
         },
       })
     }
-    if (view.sun?.position) {
-      sunFeatures.push(
-        pointFeature(view.sun.position, {
-          kind: 'sun',
-          radius: 7,
-          fill: '#f3d27a',
-          stroke: '#fff6d8',
-        }),
-      )
-    }
     const terminatorFeatures = []
     if (view.sun?.terminator?.length >= 2) {
       terminatorFeatures.push({

@@ -3125,3 +3125,321 @@ html:not([data-theme='dark']) .monitor-toggle:not(:hover) {
     min-height: 0;
   }
 }
+
+/* ===== Phones and the installed app ===== */
+
+/* Keep clear of the notch and rounded corners (installed app, landscape). */
+.topbar-inner {
+  padding-left: max(0.65rem, env(safe-area-inset-left));
+  padding-right: max(0.65rem, env(safe-area-inset-right));
+}
+
+.masthead,
+.section,
+.livestream-inner,
+.footer {
+  padding-left: max(var(--masthead-pad-x), env(safe-area-inset-left));
+  padding-right: max(var(--masthead-pad-x), env(safe-area-inset-right));
+}
+
+/* Taps work like taps: no grey flash, no double-tap zoom delay. */
+button,
+a,
+select,
+summary,
+.estimate-note {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (max-width: 720px) {
+  /* A compact header so the map shows on the first screen. */
+  .masthead .masthead-title {
+    font-size: 1.65rem;
+    gap: 0.3rem 0.6rem;
+  }
+
+  .masthead:has(.estimate-note:not([hidden])) .masthead-sub {
+    display: none;
+  }
+
+  .estimate-note {
+    margin-top: 0.35rem;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .estimate-note.expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+
+  .estimate-note[hidden] {
+    display: none;
+  }
+
+  .fullscreen-hint {
+    display: none;
+  }
+
+  /* Comfortable tap targets (about 44 px). */
+  .masthead-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .footer-links a {
+    display: inline-block;
+    padding: 0.55rem 0;
+  }
+
+  /* Watch: get to the video quickly. */
+  .livestream-head p {
+    display: none;
+  }
+
+  .stream-choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: calc(-1 * var(--masthead-pad-x));
+    padding-right: var(--masthead-pad-x);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stream-choices::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stream-choices button {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .livestream {
+    scroll-margin-top: calc(var(--topbar-h) + env(safe-area-inset-top));
+  }
+}
+
+/* Phones held sideways: one slim top bar, a short header, and Watch puts
+ * the stream and the map side by side. */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root {
+    --topbar-h: 2.6rem;
+  }
+
+  .topbar .powered-by,
+  .masthead-sub,
+  .fullscreen-hint {
+    display: none;
+  }
+
+  .topbar-inner {
+    flex-wrap: nowrap;
+    justify-content: center;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .topbar-metrics {
+    flex-wrap: nowrap;
+    gap: 0.9rem;
+  }
+
+  .mission-clock {
+    font-size: 1.15rem;
+  }
+
+  .topbar-metric-value {
+    font-size: 1.05rem;
+  }
+
+  .masthead {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .masthead .masthead-title {
+    font-size: 1.45rem;
+  }
+
+  .estimate-note {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  .estimate-note.expanded {
+    display: block;
+  }
+
+  .estimate-note[hidden] {
+    display: none;
+  }
+
+  .app.watching:not(.monitor) .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    height: calc(100dvh - var(--topbar-h) - env(safe-area-inset-top));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app.watching:not(.monitor) .livestream {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+    overflow: auto;
+  }
+
+  .app.watching:not(.monitor) .livestream-head p,
+  .app.watching:not(.monitor) .livestream-form {
+    display: none;
+  }
+
+  .app.watching:not(.monitor) .livestream-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+
+  .app.watching:not(.monitor) .livestream-slot[data-slot='1'] {
+    display: none;
+  }
+
+  .app.watching:not(.monitor) .map-section,
+  .app.watching:not(.monitor) .map-shell,
+  .app.watching:not(.monitor) .track-map,
+  .app.watching:not(.monitor) .track-globe {
+    height: 100%;
+    min-height: 0;
+    border-bottom: 0;
+  }
+}
+
+/* The installed app has no browser reload button or address bar. */
+@media (display-mode: standalone) {
+  .fullscreen-hint {
+    display: none;
+  }
+}
+
+/* Touch screens of any width (phones sideways, tablets): ~44 px targets. */
+@media (pointer: coarse) {
+  .masthead-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .footer-links a {
+    display: inline-block;
+    padding: 0.55rem 0;
+  }
+
+  .watch-toggle,
+  .theme-toggle,
+  .monitor-toggle,
+  .map-camera-controls button {
+    min-height: 44px;
+  }
+
+  .leaflet-touch .leaflet-control-zoom a,
+  .leaflet-control-zoom a {
+    width: 44px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+    font-size: 22px !important;
+  }
+
+  .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Clamped notice: vertical space as transparent borders, so the clipped
+ * line can't show through the padding. */
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .masthead .estimate-note:not(.expanded) {
+    padding-top: 0;
+    padding-bottom: 0;
+    border-top: 0.4rem solid transparent;
+    border-bottom: 0.4rem solid transparent;
+    /* The orange edge as a background, so it spans the borders squarely. */
+    border-left: 0;
+    padding-left: calc(0.6rem + 3px);
+    background-image: linear-gradient(var(--ignition), var(--ignition));
+    background-size: 3px 100%;
+    background-repeat: no-repeat;
+    background-origin: border-box;
+  }
+}
+
+/* Phones sideways: the same slim top bar as portrait phones, and a short
+ * header with everything on one or two rows. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .topbar .topbar-metric-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .topbar .mission-clock,
+  .topbar .topbar-metric-value {
+    font-size: 0.95rem;
+  }
+
+  .topbar .status-line {
+    font-size: 0.68rem;
+  }
+
+  .topbar .topbar-inner {
+    min-height: 0;
+  }
+
+  .masthead .masthead-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.25rem;
+  }
+
+  .masthead .masthead-title {
+    font-size: 1.35rem;
+  }
+
+  .masthead .masthead-side {
+    flex: 1 1 22rem;
+    margin: 0;
+  }
+
+  .masthead .masthead-actions {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    margin-top: 0.4rem;
+  }
+
+  .masthead .masthead-actions .masthead-link {
+    display: none;
+  }
+
+  .masthead .next-event {
+    margin-top: 0.3rem;
+  }
+}

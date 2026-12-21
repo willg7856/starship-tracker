@@ -387,7 +387,6 @@ export function createMap(container, { prelaunch = false } = {}) {
     const now = new Date()
     // One wide ring covers wrapped world copies without stacking extra night fills.
     const ring = nightRing(now, -540, 540)
-    const sun = sunPosition(now)
     layers.night.push(
       L.polygon(ring, {
         stroke: false,
@@ -406,19 +405,6 @@ export function createMap(container, { prelaunch = false } = {}) {
         renderer: vectorRenderer,
       }).addTo(map),
     )
-    for (const offset of activeWraps) {
-      layers.sun.push(
-        L.circleMarker(shiftLatLng([sun.lat, sun.lon], offset), {
-          radius: 7,
-          color: '#fff6d8',
-          fillColor: '#f3d27a',
-          fillOpacity: 0.95,
-          weight: 2,
-          interactive: false,
-          renderer: vectorRenderer,
-        }).addTo(map),
-      )
-    }
     const here = shipLightFix()
     syncSunStatus(
       lightStatus({

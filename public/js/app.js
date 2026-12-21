@@ -648,7 +648,13 @@ function renderShell(root) {
     } catch {
       saved = null
     }
-    if (!saved) return
+    if (!saved) {
+      // App icon shortcuts (and links) can open straight into a view.
+      const view = new URLSearchParams(window.location.search).get('view')
+      if (view === 'watch' && livestream.hidden) setLivestreamOpen(true)
+      if (view === 'fullscreen') document.querySelector('.monitor-toggle')?.click()
+      return
+    }
     if (saved.watch && livestream.hidden) setLivestreamOpen(true)
     if (saved.monitor) document.querySelector('.monitor-toggle')?.click()
   }
@@ -767,6 +773,10 @@ function renderShell(root) {
     const open = livestream.hidden
     if (!open) rememberDismissed()
     setLivestreamOpen(open)
+    // Phones stack the stream below the header: bring it into view.
+    if (open && window.matchMedia('(max-width: 720px)').matches) {
+      requestAnimationFrame(() => livestream.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
   })
   livestream.querySelector('.livestream-close').addEventListener('click', () => {
     rememberDismissed()
@@ -1753,6 +1763,11 @@ function currentEstimate(state) {
 function renderEstimateNote(estimate) {
   const el = document.querySelector('.estimate-note')
   if (!el) return
+  if (!el.dataset.tappable) {
+    // Phones show two lines; a tap shows the rest.
+    el.dataset.tappable = '1'
+    el.addEventListener('click', () => el.classList.toggle('expanded'))
+  }
   const label = estimate?.label || ''
   if (label === lastEstimateLabel) return
   lastEstimateLabel = label
