@@ -3067,3 +3067,61 @@ html:not([data-theme='dark']) .monitor-toggle:not(:hover) {
     padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Watch open on a wide screen: stream on the left half, map on the right,
+ * the same height (Fullscreen has its own layout). */
+@media (min-width: 1000px) {
+  .app.watching:not(.monitor) .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    height: max(460px, min(calc(50vw * 9 / 16 + 10rem), calc(100vh - var(--topbar-h) - 1rem)));
+    border-bottom: 1px solid var(--line);
+  }
+
+  .app.watching:not(.monitor) .livestream {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+    overflow: auto;
+  }
+
+  .app.watching:not(.monitor) .livestream-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .app.watching:not(.monitor) .livestream-grid {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .app.watching:not(.monitor) .livestream-slot[data-slot='1'] {
+    display: none;
+  }
+
+  .app.watching:not(.monitor) .map-section {
+    height: 100%;
+    min-height: 0;
+    border-bottom: 0;
+  }
+
+  .app.watching:not(.monitor) .map-shell,
+  .app.watching:not(.monitor) .map-skeleton {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .app.watching:not(.monitor) .track-map,
+  .app.watching:not(.monitor) .track-globe {
+    height: 100%;
+    min-height: 0;
+  }
+}
