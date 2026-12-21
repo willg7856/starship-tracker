@@ -630,6 +630,8 @@ function renderShell(root) {
   const appEl = document.querySelector('.app')
   const setLivestreamOpen = (open) => {
     livestream.hidden = !open
+    // Wide screens show the stream and the map side by side (see .watching).
+    document.querySelector('.app')?.classList.toggle('watching', open)
     watchBtn.setAttribute('aria-expanded', String(open))
     watchBtn.classList.toggle('active', open)
     if (open) startSlots()
