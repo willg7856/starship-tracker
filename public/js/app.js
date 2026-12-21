@@ -1371,7 +1371,11 @@ function renderTelemetry(state) {
   if (current.estimated === 'reentry' || current.estimated === 'plan') {
     traveled = '—'
     traveledNote = 'estimate'
-  } else if (Number.isFinite(current.mission_time) && orbitalSpeed(state, current)) {
+  } else if (
+    current.estimated !== 'webcast' &&
+    Number.isFinite(current.mission_time) &&
+    orbitalSpeed(state, current)
+  ) {
     // On orbit: distance flown since engine cutoff. Used for estimates, and
     // for live data when this browser has only seen part of the flight.
     const onOrbitS = Math.max(0, current.mission_time - orbitWindow().from)
@@ -1444,6 +1448,8 @@ function flightProgress(state, current) {
   if (state.positionSource === 'spacex' && Number.isFinite(current.gps_time)) {
     const age = Math.max(0, Math.round(Date.now() / 1000 - (current.gps_time + GPS_TO_UNIX_OFFSET - GPS_LEAP_SECONDS)))
     rows.push(['Source', 'SpaceX live', `fix ${age}s old`])
+  } else if (current.estimated === 'webcast') {
+    rows.push(['Source', 'SpaceX webcast', 'planned path'])
   } else if (current.estimated) {
     rows.push(['Source', 'Estimate', orbitSource()?.phase === 'orbit' ? 'published orbit' : 'flight plan'])
   }
@@ -1664,7 +1670,7 @@ function renderStatus(state, nowMs) {
   let label = 'Updated —'
   let dataState = 'loading'
   const updatedAt = state.fetchedAt || state.lastMovedAt
-  const estimate = state.positionSource === 'orbit' ? orbitSource() : null
+  const estimate = currentEstimate(state)
   renderEstimateNote(estimate)
   if (state.error) {
     label = 'Offline'
@@ -1701,6 +1707,18 @@ function renderStatus(state, nowMs) {
 
 let lastEstimateLabel = null
 
+/** Where the position on screen comes from, when it is not SpaceX's tracker. */
+function currentEstimate(state) {
+  if (state.positionSource === 'webcast') {
+    return {
+      source: 'webcast',
+      phase: 'webcast',
+      label: "from SpaceX's live webcast",
+    }
+  }
+  return state.positionSource === 'orbit' ? orbitSource() : null
+}
+
 /** Say plainly where an estimated position comes from. */
 function renderEstimateNote(estimate) {
   const el = document.querySelector('.estimate-note')
@@ -1709,14 +1727,22 @@ function renderEstimateNote(estimate) {
   if (label === lastEstimateLabel) return
   lastEstimateLabel = label
   el.hidden = !label
-  el.textContent = label
-    ? `SpaceX isn't publishing live tracking for this flight. Position, altitude and speed are estimated ${label}.`
-    : ''
+  if (estimate?.source === 'webcast') {
+    el.textContent =
+      "SpaceX isn't publishing live tracking for this flight. The position follows the planned path, using the speed, altitude and mission clock from SpaceX's live webcast."
+  } else {
+    el.textContent = label
+      ? `SpaceX isn't publishing live tracking for this flight. Position, altitude and speed are estimated ${label}.`
+      : ''
+  }
   const sub = document.querySelector('.masthead-sub')
   if (sub) {
-    sub.textContent = label
-      ? 'Estimated location from published orbit data.'
-      : "Live location from SpaceX's public vehicle tracker."
+    sub.textContent =
+      estimate?.source === 'webcast'
+        ? "Estimated location from SpaceX's live webcast."
+        : label
+          ? 'Estimated location from published orbit data.'
+          : "Live location from SpaceX's public vehicle tracker."
   }
 }
 

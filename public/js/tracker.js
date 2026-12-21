@@ -211,7 +211,12 @@ export function startTracker(onChange) {
       state.starlink.distanceKm = shipToStarlinkKm(state.ship?.current)
     }
     if (state.ship?.current) {
-      if ((state.positionSource === 'spacex' || state.positionSource === 'orbit') && state.fetchedAt) {
+      if (
+        (state.positionSource === 'spacex' ||
+          state.positionSource === 'orbit' ||
+          state.positionSource === 'webcast') &&
+        state.fetchedAt
+      ) {
         // Prefer telemetry freshness while SpaceX is publishing live fixes.
         state.lastMovedAt = state.fetchedAt
       } else {
@@ -342,7 +347,37 @@ export function startTracker(onChange) {
   }
 
   /**
-   * No SpaceX telemetry: use the estimated position from the published (or
+   * No SpaceX telemetry: prefer the live webcast (speed, altitude and mission
+   * clock placed on the planned path). Fall back to the published orbit.
+   */
+  let webcastAt = 0
+  async function loadWebcast() {
+    try {
+      const res = await fetch('/api/webcast', { signal: controller.signal, cache: 'no-store' })
+      if (!res.ok) return false
+      const body = await res.json()
+      const fix = body?.fix
+      if (!fix || !Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude)) return false
+      state.ship = { current: fix, trajectory: [] }
+      state.fetchedAt = new Date(Number.isFinite(body.at) ? body.at * 1000 : Date.now())
+      state.positionSource = 'webcast'
+      positionSource = 'webcast'
+      state.error = null
+      hasLoaded = true
+      state.liveTrail = Array.isArray(body.trail) && body.trail.length ? body.trail : [fix]
+      webcastAt = Date.now()
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function webcastStillFresh() {
+    return positionSource === 'webcast' && Date.now() - webcastAt < 45_000
+  }
+
+  /**
+   * No webcast either: use the estimated position from the published (or
    * modelled) orbit while the ship is on orbit. Outside that window, drop the
    * estimate so the page says plainly that there is no live position.
    */
@@ -391,7 +426,7 @@ export function startTracker(onChange) {
           current: withDerivedSpeed(live.ship.current),
         }
         state.fetchedAt = live.fetchedAt
-        if (positionSource === 'orbit') {
+        if (positionSource === 'orbit' || positionSource === 'webcast') {
           // Real telemetry is back: replace the estimated track.
           state.liveTrail = loadLiveTrail()
         }
@@ -408,11 +443,15 @@ export function startTracker(onChange) {
         return
       }
       // SpaceX answered but has no ship (normal before launch, or with
-      // its tracker switched off): estimate from the orbit / flight plan.
+      // its tracker switched off): the webcast, then the orbit / flight plan.
+      if (await loadWebcast()) return
+      if (webcastStillFresh()) return
       applyOrbitFix()
       if (!hasLoaded) state.error = null
     } catch (err) {
       if (controller.signal.aborted) return
+      if (positionSource !== 'spacex' && (await loadWebcast())) return
+      if (webcastStillFresh()) return
       if (positionSource !== 'spacex' && applyOrbitFix()) return
       if (!hasLoaded) {
         state.error = err instanceof Error ? err.message : 'Failed to load tracker'
@@ -506,7 +545,9 @@ export function startTracker(onChange) {
     if (controller.signal.aborted || document.hidden) return
     pollId = setTimeout(
       () => void tick().finally(schedulePoll),
-      streamUp() ? POLL_MS : positionSource === 'spacex' ? POLL_MS : IDLE_POLL_MS,
+      streamUp() || positionSource === 'spacex' || positionSource === 'webcast'
+        ? POLL_MS
+        : IDLE_POLL_MS,
     )
   }
   const onVisibility = () => {

@@ -1125,7 +1125,11 @@ export function createMap(container, { prelaunch = false } = {}) {
         radius: 9,
         halo: 18,
         popup: `<strong>${shipLabel}</strong><br>${formatLatLon(live[0], live[1])}<br>${
-          current.estimated ? 'Estimated from published orbit' : 'Live from SpaceX'
+          current.estimated === 'webcast'
+            ? "Estimated from SpaceX's live webcast"
+            : current.estimated
+              ? 'Estimated from published orbit'
+              : 'Live from SpaceX'
         }`,
       }
 

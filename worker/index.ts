@@ -1,6 +1,7 @@
 import { discoverFlight, fetchSpaceXTracker } from '../api/_flight.js'
 import { discoverOrbits } from '../api/_orbit.js'
 import { discoverHazards } from '../api/_hazards.js'
+import { webcastPosition } from '../api/_webcast.js'
 
 type Env = { ASSETS: Fetcher }
 
@@ -164,6 +165,22 @@ export default {
             },
           },
         )
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Upstream fetch failed'
+        return Response.json({ error: message }, { status: 502 })
+      }
+    }
+
+    if (pathname === '/api/webcast') {
+      try {
+        const body = await webcastPosition()
+        return Response.json(body, {
+          headers: {
+            'Cache-Control': body.fix
+              ? 'public, max-age=1, s-maxage=1'
+              : 'public, max-age=5, s-maxage=5',
+          },
+        })
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Upstream fetch failed'
         return Response.json({ error: message }, { status: 502 })
