@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "Starship Tracker \u00b7 Beyond Stage Zero",
+  "name": "Starship Tracker · Beyond Stage Zero",
   "short_name": "Starship",
   "description": "Live Starship tracker: position, altitude, speed and the flight timeline.",
   "start_url": "/?source=app",
@@ -32,5 +32,36 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Watch the stream",
+      "short_name": "Watch",
+      "description": "Open the tracker with the livestream",
+      "url": "/?source=app&view=watch",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Fullscreen monitor",
+      "short_name": "Fullscreen",
+      "description": "Stream, map and flight timeline on one screen",
+      "url": "/?source=app&view=fullscreen",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "display_override": [
+    "standalone"
   ]
 }
