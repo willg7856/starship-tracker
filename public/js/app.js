@@ -258,10 +258,15 @@ function renderShell(root) {
           <p class="estimate-note" hidden></p>
           <p class="next-event" aria-live="off" hidden></p>
           <div class="masthead-actions">
+            <button type="button" class="monitor-toggle" aria-describedby="fullscreen-hint" title="One-screen monitoring display: stream, map and flight timeline (F)">
+              <svg class="monitor-toggle-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>
+              </svg>
+              Fullscreen
+            </button>
             <button type="button" class="watch-toggle" aria-expanded="false" aria-controls="livestream">
               Watch
             </button>
-            <button type="button" class="monitor-toggle" title="One-screen monitoring display: stream, map and flight timeline (F)">Fullscreen</button>
             <button type="button" class="theme-toggle">Dark</button>
             ${
               flight.webcastUrl
@@ -272,6 +277,7 @@ function renderShell(root) {
               SpaceX tracker
             </a>
           </div>
+          <p class="fullscreen-hint" id="fullscreen-hint">Best way to use the site: stream, map, and timeline on one screen.</p>
           </div>
         </div>
       </header>
@@ -376,8 +382,18 @@ function renderShell(root) {
             <table class="compare-table">
               <thead><tr><th></th><th data-compare="ship-name">Ship</th><th data-compare="sat-name">Starlinks</th><th>Difference</th></tr></thead>
               <tbody>
-                <tr><th>Altitude</th><td data-compare="ship-alt"></td><td data-compare="sat-alt"></td><td data-compare="d-alt"></td></tr>
-                <tr><th>Speed</th><td data-compare="ship-spd"></td><td data-compare="sat-spd"></td><td data-compare="d-spd"></td></tr>
+                <tr>
+                  <th>Altitude</th>
+                  <td data-compare="ship-alt" data-label="Ship"></td>
+                  <td data-compare="sat-alt" data-label="Starlinks"></td>
+                  <td data-compare="d-alt" data-label="Difference"></td>
+                </tr>
+                <tr>
+                  <th>Speed</th>
+                  <td data-compare="ship-spd" data-label="Ship"></td>
+                  <td data-compare="sat-spd" data-label="Starlinks"></td>
+                  <td data-compare="d-spd" data-label="Difference"></td>
+                </tr>
                 <tr><th>Distance apart</th><td colspan="3" data-compare="sep"></td></tr>
               </tbody>
             </table>
@@ -1843,6 +1859,7 @@ async function mainPostFlight(root) {
     '.masthead-side .next-event',
     '.watch-toggle',
     '.monitor-toggle',
+    '.fullscreen-hint',
     '.livestream',
     '.timeline',
     '.telemetry',
