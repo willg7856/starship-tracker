@@ -246,7 +246,7 @@ export async function refreshOrbit() {
           /* keep the previous one */
         }
       }
-      if (body?.orbit?.omm && body.flight === flight.flight) {
+      if (body?.orbit?.omm && body.flight === flight.flight && epochIsUsable(body.orbit.omm.EPOCH)) {
         next = {
           source: body.orbit.source,
           label: body.orbit.label,
@@ -263,6 +263,15 @@ export async function refreshOrbit() {
   if (!next) next = modelOrbit()
   if (next) orbit = next
   return (orbit?.source + orbit?.epoch) !== before
+}
+
+/** True once an element set's epoch has arrived. A future set is a later orbit. */
+function epochIsUsable(epoch, atMs = Date.now()) {
+  const s = String(epoch || '').trim()
+  if (!s) return false
+  const iso = /[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : `${s}Z`
+  const t = Date.parse(iso.replace(' ', 'T'))
+  return Number.isFinite(t) && t <= atMs + 2 * 60_000
 }
 
 function modelOrbit() {
@@ -446,6 +455,7 @@ export function starlinkName() {
 /** The Starlink batch's position at `ms` (after deployment), or null. */
 export function starlinkFixAt(ms) {
   if (!payload) return null
+  if (!epochIsUsable(payload.epoch, ms)) return null
   const t0 = liftoffMs()
   if (!Number.isFinite(t0)) return null
   const deploy = timelineSeconds(/payload deploy start/i, 35 * 60)

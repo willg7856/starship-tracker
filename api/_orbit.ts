@@ -55,9 +55,16 @@ function epochMs(omm: Omm): number {
 }
 
 /** Elements fitted after liftoff and before the flight's end. */
-function belongsToFlight(omm: Omm, liftoffMs: number): boolean {
+function belongsToFlight(omm: Omm, liftoffMs: number, now = Date.now()): boolean {
   const t = epochMs(omm)
-  return Number.isFinite(t) && t > liftoffMs + 5 * 60_000 && t < liftoffMs + 48 * 3600_000
+  // A future element set is the orbit after a later burn. Using it before
+  // that epoch puts the ship on the wrong side of the Earth.
+  return (
+    Number.isFinite(t) &&
+    t > liftoffMs + 5 * 60_000 &&
+    t < liftoffMs + 48 * 3600_000 &&
+    t <= now + 2 * 60_000
+  )
 }
 
 function newest(list: Omm[]): Omm | null {
