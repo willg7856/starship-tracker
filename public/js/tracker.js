@@ -169,7 +169,9 @@ function plannedPathNow() {
     const t0 = m.actualLiftoffMs ?? m.plannedLiftoffMs
     if (!Number.isFinite(t0)) return null
     const met = (Date.now() - t0) / 1000
-    return met >= orbitWindow().deorbit - 1800 ? plannedReentryPath() : null
+    // Only once the deorbit burn has started: before that the ship isn't
+    // heading home, and a line into Starbase would look like it already is.
+    return met >= orbitWindow().deorbit ? plannedReentryPath() : null
   } catch {
     return null
   }
