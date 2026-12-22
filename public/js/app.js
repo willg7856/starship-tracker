@@ -1667,7 +1667,7 @@ function renderSummary(state, nowMs) {
   if (state.starlink?.name) rows.push(['Payload', state.starlink.name, 'deployed in orbit'])
   if (events.length) rows.push(['Milestones', `${doneCount} of ${events.length}`, 'from SpaceX\'s timeline'])
 
-  section.querySelector('.summary-outcome').textContent = flightOutcome(state)
+  section.querySelector('.summary-outcome').textContent = state.outcome || flightOutcome(state)
   section.querySelector('.summary-grid').innerHTML = rows
     .map(
       ([label, value, sub]) =>
@@ -1999,10 +1999,15 @@ async function mainPostFlight(root) {
     /* the summary still renders without the map */
   }
   // One-time loads: the published orbit and SpaceX's final position.
-  const [, feed, notices] = await Promise.all([
+  const [, feed, notices, recorded] = await Promise.all([
     refreshOrbit().catch(() => false),
     fetchShipTracker(new AbortController().signal).catch(() => null),
     fetch('/api/ship-trail')
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    // The whole flight as recorded from the livestream (when SpaceX's own
+    // record isn't available).
+    fetch('/api/webcast?final=1')
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
   ])
@@ -2043,6 +2048,10 @@ async function mainPostFlight(root) {
   // orbit to the catch. Joined to the modelled ascent where it begins.
   const modelOrbit = path.filter((p) => p.mission_time >= w.from && p.mission_time <= w.to)
   const real = realTrack(notices?.coordinates, meta.launchPad)
+  const webcastTrail = (Array.isArray(recorded?.trail) ? recorded.trail : []).filter(
+    (p) => p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Number.isFinite(p.gps_time),
+  )
+  let outcome = null
   let summaryStats = null
   let drawn = path
   if (real.length > 1 && path.length > 1) {
@@ -2100,6 +2109,24 @@ async function mainPostFlight(root) {
       topSpeed: pathStats(modelOrbit).topSpeed,
       maxAlt,
     }
+  } else if (webcastTrail.length > 10) {
+    // The livestream's record of the flight, liftoff to the catch, with
+    // times: draw it as flown and measure from it.
+    const pad = meta.launchPad
+    const first = webcastTrail[0]
+    const startsAtPad = pad && haversineKm(first.latitude, first.longitude, pad.lat, pad.lon) < 5
+    drawn = startsAtPad || !pad || !Number.isFinite(t0)
+      ? [...webcastTrail]
+      : [{ gps_time: t0 / 1000 - GPS_TO_UNIX_OFFSET, latitude: pad.lat, longitude: pad.lon, altitude: 0 }, ...webcastTrail]
+    if (finalFix) drawn.push(finalFix)
+    let maxAlt = 0
+    for (const p of webcastTrail) if (Number.isFinite(p.altitude) && p.altitude > maxAlt && p.altitude < 2_000_000) maxAlt = p.altitude
+    const stats = pathStats(drawn)
+    summaryStats = { distanceKm: stats.distanceKm, topSpeed: stats.topSpeed ?? pathStats(modelOrbit).topSpeed, maxAlt }
+    const last = webcastTrail[webcastTrail.length - 1]
+    if (!finalFix && pad && haversineKm(last.latitude, last.longitude, pad.lat, pad.lon) < 3 && last.altitude < 500) {
+      outcome = `${flight.ship ? `Ship ${flight.ship}` : 'The ship'} came back to Starbase, according to the telemetry on SpaceX's livestream.`
+    }
   } else if (finalFix) {
     drawn = [...path, finalFix]
   }
@@ -2108,6 +2135,7 @@ async function mainPostFlight(root) {
     ship: finalFix ? { current: finalFix } : null,
     positionSource: finalFix ? 'spacex' : null,
     mapTrail: drawn,
+    outcome,
     summaryStats,
     starlink: Number.isFinite(t0) ? starlinkFixAt(t0 + w.from * 1000 + 3600_000) : null,
   }
@@ -2115,7 +2143,10 @@ async function mainPostFlight(root) {
 
   if (drawn.length > 1) {
     const mapApi = ensureMap(null, false)
-    mapApi.update({ ship: state.ship, liveTrail: drawn, plannedPath: null, booster: null, starlink: null })
+    // No final SpaceX fix (its tracker can go blank after the catch): end
+    // the path at its last point, so the map still draws it.
+    const endShip = state.ship ?? { current: { ...drawn[drawn.length - 1], estimated: 'plan' } }
+    mapApi.update({ ship: endShip, liveTrail: drawn, plannedPath: null, booster: null, starlink: null })
     // Frame the whole flown path.
     document.querySelector('.map-camera-controls [data-camera="wide"]')?.click()
   } else {

@@ -498,3 +498,28 @@ export async function webcastPosition(): Promise<WebcastBody> {
   trail.push(fix)
   return { flight, at, met, fix, trail }
 }
+
+/**
+ * The whole flight as recorded from the livestream, for the post-flight
+ * page: every sample from liftoff to the end of the webcast, placed on the
+ * live map's ground track. Unlike webcastPosition, no freshness check: the
+ * flight is over and the history file stays the record of it.
+ */
+export async function webcastFlightTrail(): Promise<{ flight: number | null; trail: WebcastFix[] }> {
+  const info = await discoverFlight()
+  const flight = info?.flight ?? null
+  if (flight == null) return { flight: null, trail: [] }
+  const history = await fetchHistory()
+  if (history?.flight !== flight || !Array.isArray(history.rows) || history.rows.length <= 10) {
+    return { flight, trail: [] }
+  }
+  const samples = mergeSamples(history, null)
+  if (!samples.length) return { flight, trail: [] }
+  const lastMet = samples[samples.length - 1].met
+  const t0 = Number(history.t0)
+  const liftoff = Number.isFinite(t0) ? t0 : Number(history.at) - lastMet
+  if (!Number.isFinite(liftoff)) return { flight, trail: [] }
+  const path = await loadPath(flight)
+  if (!path?.length) return { flight, trail: [] }
+  return { flight, trail: trailFrom(path, samples, lastMet, liftoff) }
+}
