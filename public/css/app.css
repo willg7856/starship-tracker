@@ -3726,3 +3726,90 @@ html[data-theme='dark'] .globe-starlink-label {
     max-height: none;
   }
 }
+
+/* "Install app" button and its help box. */
+.install-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.1rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.install-toggle:hover {
+  border-color: #ff5a1f;
+}
+
+.install-toggle[hidden] {
+  display: none;
+}
+
+.install-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 0.6rem;
+  max-width: 34rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid color-mix(in srgb, #ff5a1f 55%, transparent);
+  background: var(--paper-raised, transparent);
+}
+
+.install-help[hidden] {
+  display: none;
+}
+
+.install-help-text {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.install-glyph {
+  vertical-align: -2px;
+}
+
+.install-help-close {
+  appearance: none;
+  min-height: 2.2rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .install-toggle {
+    flex: 1 1 calc(50% - 0.5rem);
+    min-height: 2.65rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .install-toggle {
+    min-height: 44px;
+  }
+}
+
+.app.monitor .install-help {
+  display: none !important;
+}

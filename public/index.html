@@ -120,6 +120,16 @@
       src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"
       crossorigin=""
     ></script>
+    <script>
+      // Catch the browser's install offer early (it can arrive before the
+      // app's code runs); the "Install app" button uses it.
+      window.__installPrompt = null
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault()
+        window.__installPrompt = e
+        document.dispatchEvent(new Event('bsz-installable'))
+      })
+    </script>
     <script type="module" src="/js/app.js"></script>
     <script>
       // Installable as an app: a small service worker (network-first, with an offline page).
