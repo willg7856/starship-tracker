@@ -2,8 +2,6 @@ import { flightStorageKey, shipKey } from './flight.js'
 import {
   orbitFixAt,
   orbitTrail,
-  orbitWindow,
-  plannedReentryPath,
   reconstructedPath,
   refreshOrbit,
   starlinkFixAt,
@@ -162,21 +160,6 @@ function shipToStarlinkKm(ship) {
   return Math.hypot(ground, (ship.altitude - sat.altitude) / 1000)
 }
 
-/** The planned re-entry path, shown from 30 min before the deorbit burn. */
-function plannedPathNow() {
-  try {
-    const m = getMeta()
-    const t0 = m.actualLiftoffMs ?? m.plannedLiftoffMs
-    if (!Number.isFinite(t0)) return null
-    const met = (Date.now() - t0) / 1000
-    // Only once the deorbit burn has started: before that the ship isn't
-    // heading home, and a line into Starbase would look like it already is.
-    return met >= orbitWindow().deorbit ? plannedReentryPath() : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * SpaceX keys a booster as e.g. `booster22`. Returns the one live booster,
  * if SpaceX publishes exactly one.
@@ -212,7 +195,8 @@ export function startTracker(onChange) {
   }
 
   const emit = () => {
-    state.plannedPath = plannedPathNow()
+    // The map draws only where the ship has been: no planned path ahead.
+    state.plannedPath = null
     state.mapTrail = trailForMap()
     const now = Date.now()
     state.starlink = starlinkFixAt(now)
