@@ -3696,3 +3696,33 @@ html[data-theme='dark'] .globe-starlink-label {
 .app.monitor .passes-section {
   display: none !important;
 }
+
+/* Wide screens: the timeline fills the full height beside the latest fix,
+ * showing more milestones instead of leaving empty space below it. */
+@media (min-width: 1100px) {
+  .app:not(.monitor) .lower {
+    align-items: stretch;
+  }
+
+  .app:not(.monitor) .lower > .timeline:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app:not(.monitor) .lower > .timeline:not([hidden]) > .section-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* Zero basis: the list takes the room the row has, without making the
+   * row taller than the fix panel beside it. */
+  .app:not(.monitor) .lower > .timeline .timeline-list {
+    flex: 1 1 0;
+    height: 0;
+    min-height: 22rem;
+    max-height: none;
+  }
+}
