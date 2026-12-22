@@ -269,6 +269,10 @@ function renderShell(root) {
               Watch
             </button>
             <button type="button" class="theme-toggle">Dark</button>
+            <button type="button" class="install-toggle" hidden aria-haspopup="dialog">
+              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.5v8m0 0L4.8 6.3M8 9.5l3.2-3.2M2.5 11v2.5h11V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
+              Install app
+            </button>
             ${
               flight.webcastUrl
                 ? `<a class="masthead-link" href="${flight.webcastUrl}" target="_blank" rel="noreferrer">SpaceX webcast</a>`
@@ -277,6 +281,10 @@ function renderShell(root) {
             <a class="masthead-link" href="${SPACEX_VEHICLE_TRACKER}" target="_blank" rel="noreferrer">
               SpaceX tracker
             </a>
+          </div>
+          <div class="install-help" role="dialog" aria-label="Install the app" hidden>
+            <p class="install-help-text"></p>
+            <button type="button" class="install-help-close">Got it</button>
           </div>
           <p class="fullscreen-hint" id="fullscreen-hint">Best way to use the site: stream, map, and timeline on one screen.</p>
           </div>
@@ -1830,6 +1838,77 @@ function ensureMap(mapApi, prelaunch) {
 }
 
 /**
+ * "Install app": the site as its own app (own window on a computer, home
+ * screen icon on a phone). Chrome and Edge offer a real install prompt;
+ * Safari on iPhone, iPad and Mac only installs from its own menus, so the
+ * button shows the steps there. Hidden once installed, or in browsers that
+ * can't install web apps.
+ */
+function setupInstall() {
+  const btn = document.querySelector('.install-toggle')
+  const help = document.querySelector('.install-help')
+  if (!btn || !help) return
+  const standalone =
+    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  if (standalone) return
+  const ua = navigator.userAgent
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  const macSafari =
+    !ios && /Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|Firefox|OPR\//.test(ua)
+  const text = help.querySelector('.install-help-text')
+  const showHelp = (html) => {
+    text.innerHTML = html
+    help.hidden = false
+  }
+  help.querySelector('.install-help-close').addEventListener('click', () => {
+    help.hidden = true
+  })
+
+  const offer = () => {
+    btn.hidden = false
+  }
+  if (window.__installPrompt || ios || macSafari) offer()
+  document.addEventListener('bsz-installable', offer)
+  window.addEventListener('appinstalled', () => {
+    window.__installPrompt = null
+    btn.hidden = true
+    showHelp('<strong>Installed.</strong> Open <strong>Starship</strong> from your apps or home screen; it opens in its own window and keeps itself up to date.')
+  })
+
+  btn.addEventListener('click', async () => {
+    const prompt = window.__installPrompt
+    if (prompt) {
+      // The browser's own install dialog. The offer can only be used once.
+      window.__installPrompt = null
+      btn.hidden = true
+      try {
+        prompt.prompt()
+        const choice = await prompt.userChoice
+        if (choice?.outcome !== 'accepted') btn.hidden = false
+      } catch {
+        btn.hidden = false
+      }
+      return
+    }
+    if (ios) {
+      showHelp(
+        'Tap the <strong>Share</strong> button <svg class="install-glyph" viewBox="0 0 16 16" width="14" height="14" aria-label="(square with an arrow)"><path d="M8 1.5v8.5M5 4.5l3-3 3 3M4.5 7h-1.5v7.5h10V7h-1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> in Safari, then <strong>Add to Home Screen</strong>. Starship then opens full screen from its own icon, like an app.',
+      )
+      return
+    }
+    if (macSafari) {
+      showHelp(
+        'In Safari\'s menu bar choose <strong>File ▸ Add to Dock</strong>. Starship then opens in its own window from the Dock.',
+      )
+      return
+    }
+    showHelp(
+      "Use your browser's menu: look for <strong>Install Starship</strong> or <strong>Add to Home screen</strong>.",
+    )
+  })
+}
+
+/**
  * Post-flight mode: from 30 min after SpaceX's planned landing until SpaceX
  * lists the next flight. Live tracking, the stream and every background
  * refresh stop; the page shows the flight summary and the flown path,
@@ -1889,6 +1968,7 @@ function realTrack(coordinates, pad) {
 
 async function mainPostFlight(root) {
   renderShell(root)
+  setupInstall()
   const app = document.querySelector('.app')
   app.classList.add('post-flight')
   // Live-only parts of the page.
@@ -2206,6 +2286,7 @@ async function main() {
     }
   }
   renderShell(root)
+  setupInstall()
 
   try {
     await loadTrack()
