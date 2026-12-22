@@ -10,6 +10,7 @@ import {
 import { fetchFlightInfo, flight, flightLabel, flightStorageKey, missionPageUrl } from './flight.js'
 import { fetchShipTracker, startTracker } from './tracker.js'
 import { renderTimeline, setupTimeline } from './timeline.js'
+import { predictPasses } from './passes.js'
 import { orbitFixAt, orbitPeriodS, orbitSource, orbitWindow, refreshOrbit, starlinkFixAt } from './orbit.js'
 import {
   GPS_TO_UNIX_OFFSET,
@@ -376,6 +377,17 @@ function renderShell(root) {
             </div>
           </div>
           <dl class="telemetry-grid"></dl>
+          <div class="passes">
+            <h3>When will it pass over?</h3>
+            <p class="passes-intro">Choose a place to see when the ship next passes over it before it comes home.</p>
+            <div class="passes-actions">
+              <button type="button" data-passes="locate">Use my location</button>
+              <button type="button" data-passes="pick" aria-pressed="false">Pick on map</button>
+            </div>
+            <p class="passes-place" hidden></p>
+            <ol class="passes-list"></ol>
+            <p class="passes-foot" hidden>From SpaceX's published orbit, so times are approximate (about a minute). Height is degrees above the horizon (90° is straight overhead). Visible means the ship is in sunlight while it's dark where you are.</p>
+          </div>
           <div class="compare" hidden>
             <h3>Ship vs Starlink satellites</h3>
             <p class="compare-note" data-compare="compare-note"></p>
@@ -2021,6 +2033,158 @@ async function mainPostFlight(root) {
   }
 }
 
+/**
+ * "When will it pass over?": a place (your location, or a tap on the map)
+ * and the ship's passes over it until its planned landing.
+ */
+const PASS_PLACE_KEY = 'bsz-pass-place'
+
+function setupPasses(getMapApi) {
+  const box = document.querySelector('.passes')
+  if (!box) return { refresh() {} }
+  const list = box.querySelector('.passes-list')
+  const placeEl = box.querySelector('.passes-place')
+  const foot = box.querySelector('.passes-foot')
+  const pickBtn = box.querySelector('[data-passes="pick"]')
+  const locateBtn = box.querySelector('[data-passes="locate"]')
+  let place = null
+  try {
+    const saved = JSON.parse(localStorage.getItem(PASS_PLACE_KEY) || 'null')
+    if (Number.isFinite(saved?.lat) && Number.isFinite(saved?.lon)) place = saved
+  } catch {
+    place = null
+  }
+  let computed = { key: '', at: 0, result: null }
+
+  const fmtTime = (ms) => {
+    const d = new Date(ms)
+    const today = new Date()
+    const sameDay = d.toDateString() === today.toDateString()
+    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    return sameDay ? time : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`
+  }
+  const fmtWait = (ms) => {
+    const m = Math.max(0, Math.round(ms / 60000))
+    if (m < 1) return 'now'
+    if (m < 60) return `in ${m} min`
+    return `in ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`
+  }
+
+  const setPlace = (next, label) => {
+    place = next ? { lat: next.lat, lon: next.lon, label: label || null } : null
+    try {
+      if (place) localStorage.setItem(PASS_PLACE_KEY, JSON.stringify(place))
+      else localStorage.removeItem(PASS_PLACE_KEY)
+    } catch {
+      /* ignore */
+    }
+    getMapApi()?.setObserver?.(place)
+    computed = { key: '', at: 0, result: null }
+    refresh()
+  }
+
+  const stopPicking = () => {
+    pickBtn.setAttribute('aria-pressed', 'false')
+    pickBtn.textContent = 'Pick on map'
+    getMapApi()?.pickLocation?.(null)
+  }
+  pickBtn.addEventListener('click', () => {
+    if (pickBtn.getAttribute('aria-pressed') === 'true') {
+      stopPicking()
+      return
+    }
+    pickBtn.setAttribute('aria-pressed', 'true')
+    pickBtn.textContent = 'Tap the map… (cancel)'
+    document.querySelector('.map-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    getMapApi()?.pickLocation?.((p) => {
+      stopPicking()
+      setPlace(p, 'Picked on the map')
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
+  })
+  locateBtn.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      placeEl.hidden = false
+      placeEl.textContent = "This browser can't share its location. Use Pick on map instead."
+      return
+    }
+    locateBtn.disabled = true
+    locateBtn.textContent = 'Finding you…'
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        locateBtn.disabled = false
+        locateBtn.textContent = 'Use my location'
+        // Rounded to about 1 km: plenty for pass times, and kept on this device only.
+        const round = (v) => Math.round(v * 100) / 100
+        setPlace({ lat: round(pos.coords.latitude), lon: round(pos.coords.longitude) }, 'Your location')
+      },
+      () => {
+        locateBtn.disabled = false
+        locateBtn.textContent = 'Use my location'
+        placeEl.hidden = false
+        placeEl.textContent = "Couldn't get your location (permission denied or unavailable). Use Pick on map instead."
+      },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 },
+    )
+  })
+
+  function refresh() {
+    getMapApi()?.setObserver?.(place)
+    if (!place) {
+      placeEl.hidden = true
+      list.innerHTML = ''
+      foot.hidden = true
+      return
+    }
+    placeEl.hidden = false
+    const ll = formatLatLon(place.lat, place.lon)
+    placeEl.innerHTML = `<strong>${escapeHtml(place.label || 'Chosen place')}</strong> · ${escapeHtml(ll)} <button type="button" class="passes-clear">Clear</button>`
+    placeEl.querySelector('.passes-clear').addEventListener('click', () => setPlace(null))
+
+    let t0 = null
+    try {
+      const m = getMeta()
+      t0 = m.actualLiftoffMs ?? m.plannedLiftoffMs
+    } catch {
+      t0 = null
+    }
+    const now = Date.now()
+    const end = Number.isFinite(t0) ? t0 + orbitWindow().landing * 1000 : now
+    // Recompute every 2 minutes (the list itself re-labels every tick).
+    const key = `${place.lat},${place.lon},${t0}`
+    if (key !== computed.key || now - computed.at > 120_000) {
+      computed = { key, at: now, result: end > now ? predictPasses(place, now, end) : { covered: false, passes: [] } }
+    }
+    const { covered, passes } = computed.result
+    const upcoming = passes.filter((p) => p.endMs >= now).slice(0, 6)
+    foot.hidden = !upcoming.length
+    if (end <= now) {
+      list.innerHTML = '<li class="passes-empty">The flight is over: no more passes.</li>'
+    } else if (!covered) {
+      list.innerHTML = '<li class="passes-empty">Pass times appear once the ship is in orbit and its orbit is known.</li>'
+    } else if (!upcoming.length) {
+      list.innerHTML = '<li class="passes-empty">The ship doesn\'t pass high enough over this place before it comes home.</li>'
+    } else {
+      list.innerHTML = upcoming
+        .map((p) => {
+          const live = p.startMs <= now
+          const height = Math.round(p.maxElevation)
+          const overhead = height >= 75 ? 'almost overhead' : height >= 40 ? 'high' : 'low'
+          const mins = Math.max(1, Math.round((p.endMs - p.startMs) / 60000))
+          return `<li${live ? ' class="passes-now"' : ''}>
+            <span class="passes-when"><strong>${live ? 'Passing now' : escapeHtml(fmtTime(p.startMs))}</strong> ${live ? '' : escapeHtml(fmtWait(p.startMs - now))}</span>
+            <span class="passes-what">${overhead}, up to ${height}° · rises ${p.riseDir}, highest ${p.peakDir}, sets ${p.setDir} · ${mins} min</span>
+            <span class="passes-vis" data-visible="${p.visible}">${p.visible ? 'Should be visible' : 'Not visible (daylight or ship in shadow)'}</span>
+          </li>`
+        })
+        .join('')
+    }
+  }
+
+  getMapApi()?.setObserver?.(place)
+  return { refresh }
+}
+
 async function main() {
   const root = document.getElementById('app')
   if (isPostFlight()) {
@@ -2043,6 +2207,8 @@ async function main() {
 
   const meta = getMeta()
   let mapApi = ensureMap(null, !meta.hasFlightPath)
+  const passesUi = setupPasses(() => mapApi)
+  let passesAt = 0
   restoreView()
   let latest = { ship: null, loading: true, error: null, lastMovedAt: null }
 
@@ -2123,6 +2289,11 @@ async function main() {
 
   setInterval(() => {
     if (isPostFlight(Date.now(), latest?.ship?.current)) scheduleReload()
+    // Pass list: re-label every 15 s (recomputed every 2 min inside).
+    if (Date.now() - passesAt > 15_000) {
+      passesAt = Date.now()
+      passesUi.refresh()
+    }
     if (!latest) return
     tick(latest)
   }, 250)

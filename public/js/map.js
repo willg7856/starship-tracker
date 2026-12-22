@@ -189,7 +189,12 @@ export function createMap(container, { prelaunch = false } = {}) {
     plannedLanding: [],
     night: [],
     sun: [],
+    observer: [],
   }
+  // The place chosen for pass predictions, and a pending "tap the map to
+  // choose" request.
+  let observer = null
+  let pickCallback = null
 
   // Canonical geometry (unwrapped, primary world). Rebuild wraps from these.
   const source = {
@@ -593,6 +598,24 @@ export function createMap(container, { prelaunch = false } = {}) {
     }
   }
 
+  function rebuildObserver() {
+    clearLayerList(map, layers.observer)
+    if (!observer) return
+    for (const offset of activeWraps) {
+      layers.observer.push(
+        L.circleMarker(shiftLatLng([observer.lat, observer.lon], offset), {
+          radius: 6,
+          color: '#12141a',
+          fillColor: '#ffffff',
+          fillOpacity: 1,
+          weight: 2.5,
+          interactive: false,
+          renderer: vectorRenderer,
+        }).addTo(map),
+      )
+    }
+  }
+
   function rebuildAllWraps(force = false) {
     const next = wrapsForView()
     if (!force && sameWraps(next, activeWraps)) return
@@ -602,7 +625,20 @@ export function createMap(container, { prelaunch = false } = {}) {
     rebuildStaticMarkers()
     rebuildPaths()
     rebuildShip()
+    rebuildObserver()
   }
+
+  function setPicking(cb) {
+    pickCallback = cb
+    container.classList.toggle('picking', !!cb)
+  }
+  map.on('click', (e) => {
+    if (!pickCallback) return
+    const cb = pickCallback
+    setPicking(null)
+    const lon = ((((e.latlng.lng + 180) % 360) + 360) % 360) - 180
+    cb({ lat: Math.max(-90, Math.min(90, e.latlng.lat)), lon })
+  })
 
   const shell = container.closest('.map-shell') || container.parentElement
 
@@ -1001,6 +1037,16 @@ export function createMap(container, { prelaunch = false } = {}) {
       themeObserver.disconnect()
       globeApi?.destroy()
       map.remove()
+    },
+    /** Mark the place chosen for pass predictions (null clears it). */
+    setObserver(place) {
+      observer = place && Number.isFinite(place.lat) && Number.isFinite(place.lon) ? place : null
+      rebuildObserver()
+    },
+    /** The next tap on the map picks a place: cb({ lat, lon }); null cancels. */
+    pickLocation(cb) {
+      if (cb && view === 'globe') setView('map')
+      setPicking(cb || null)
     },
     update({ ship, liveTrail = [], plannedPath = null, booster = null, starlink = null }) {
       const shipName = meta.vehicle || 'Starship'
