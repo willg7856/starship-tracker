@@ -126,8 +126,9 @@ const STARLINK_TRAIL_S = 15 * 60
 let separation = { key: null, km: null }
 function distanceForFix(ship) {
   if (!ship) return null
+  // The position alone: livestream-sourced fixes refresh their timestamp
+  // without moving.
   const key = [
-    ship.gps_time,
     Number(ship.latitude).toFixed(4),
     Number(ship.longitude).toFixed(4),
     Math.round(Number(ship.altitude) || 0),
