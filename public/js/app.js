@@ -1692,6 +1692,8 @@ function renderCompare(state) {
   } else if (Number.isFinite(ship.latitude)) {
     sep = haversineKm(ship.latitude, ship.longitude, sat.latitude, sat.longitude)
   }
+  // Same figure as the map label: changes only when the ship's position does.
+  if (Number.isFinite(state.starlink?.distanceKm)) sep = state.starlink.distanceKm
   set('sep', Number.isFinite(sep) ? `${Math.round(sep).toLocaleString('en-US')} km` : '—')
   set(
     'compare-note',

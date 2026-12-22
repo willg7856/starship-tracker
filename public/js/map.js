@@ -848,6 +848,7 @@ export function createMap(container, { prelaunch = false } = {}) {
       ship: source.ship?.latlng || null,
       booster: source.booster?.latlng || null,
       starlink: showStarlink ? source.starlink?.latlng || null : null,
+      starlinkLabel: showStarlink ? source.starlink?.label || null : null,
       starlinkTrail: showStarlink ? source.starlink?.trail || null : null,
       live: source.live,
       planned: source.planned,

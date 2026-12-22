@@ -3443,3 +3443,23 @@ summary,
     margin-top: 0.3rem;
   }
 }
+
+/* Globe: the Starlink batch's distance label, styled like the flat map's. */
+.globe-starlink-label {
+  padding: 2px 6px;
+  border: 1px solid #1d4ed8;
+  background: rgba(239, 246, 255, 0.92);
+  color: #1e3a8a;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+html[data-theme='dark'] .globe-starlink-label {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: #3b82f6;
+  color: #bfdbfe;
+}
