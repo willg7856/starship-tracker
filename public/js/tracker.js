@@ -120,6 +120,23 @@ export async function fetchShipTracker(signal) {
 const STARLINK_TRAIL_S = 15 * 60
 
 /**
+ * The ship-to-Starlinks distance, worked out once per ship position and
+ * kept until the position changes (not recomputed on every redraw).
+ */
+let separation = { key: null, km: null }
+function distanceForFix(ship) {
+  if (!ship) return null
+  const key = [
+    ship.gps_time,
+    Number(ship.latitude).toFixed(4),
+    Number(ship.longitude).toFixed(4),
+    Math.round(Number(ship.altitude) || 0),
+  ].join('|')
+  if (key !== separation.key) separation = { key, km: shipToStarlinkKm(ship) }
+  return separation.km
+}
+
+/**
  * Straight-line distance from the ship to the Starlink batch, compared at
  * the moment of the ship's fix (SpaceX's gps_time is true GPS time, 18 s
  * ahead of UTC); for an estimated ship, at the current time.
@@ -208,7 +225,7 @@ export function startTracker(onChange) {
         if (f) trail.push([f.latitude, f.longitude])
       }
       state.starlink.trail = trail
-      state.starlink.distanceKm = shipToStarlinkKm(state.ship?.current)
+      state.starlink.distanceKm = distanceForFix(state.ship?.current)
     }
     if (state.ship?.current) {
       if (

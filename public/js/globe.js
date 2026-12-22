@@ -169,6 +169,8 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
   let ready = false
   let latestView = null
   let padMarker = null
+  // "Starlinks · ≈ 600 km from Starship", as on the flat map.
+  let starlinkMarker = null
 
   applySpace(container, theme)
   const map = new window.maplibregl.Map({
@@ -429,6 +431,28 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
       padMarker = null
     }
 
+    if (view.starlink && view.starlinkLabel) {
+      if (!starlinkMarker) {
+        const el = document.createElement('div')
+        el.className = 'globe-starlink-label'
+        starlinkMarker = new window.maplibregl.Marker({
+          element: el,
+          anchor: 'left',
+          offset: [12, 0],
+          opacityWhenCovered: 0,
+        })
+          .setLngLat(toLngLat(view.starlink))
+          .addTo(map)
+      } else {
+        starlinkMarker.setLngLat(toLngLat(view.starlink))
+      }
+      const el = starlinkMarker.getElement()
+      if (el.textContent !== view.starlinkLabel) el.textContent = view.starlinkLabel
+    } else if (starlinkMarker) {
+      starlinkMarker.remove()
+      starlinkMarker = null
+    }
+
     if (follow && !userZooming) {
       if (!followFramed) frameFollow(view)
       else lookAt(followTarget(view))
@@ -535,6 +559,7 @@ export function createGlobe(container, { prelaunch = false, onDrag } = {}) {
     destroy() {
       themeObserver.disconnect()
       padMarker?.remove()
+      starlinkMarker?.remove()
       map.remove()
     },
   }
