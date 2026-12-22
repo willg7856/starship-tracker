@@ -3463,3 +3463,147 @@ html[data-theme='dark'] .globe-starlink-label {
   border-color: #3b82f6;
   color: #bfdbfe;
 }
+
+/* "When will it pass over?" */
+.passes {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.passes h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.passes-intro,
+.passes-foot {
+  margin: 0.3rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.passes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.passes-actions button,
+.passes-clear {
+  appearance: none;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.passes-actions button:hover,
+.passes-clear:hover {
+  border-color: #ff5a1f;
+}
+
+.passes-actions button[aria-pressed='true'] {
+  border-color: #ff5a1f;
+  background: #ff5a1f;
+  color: #0b0d0f;
+}
+
+.passes-actions button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.passes-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin: 0.8rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.passes-place[hidden],
+.passes-foot[hidden] {
+  display: none;
+}
+
+.passes-clear {
+  min-height: 0;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.64rem;
+}
+
+.passes-list {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.passes-list li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.passes-list li.passes-now {
+  padding-left: 0.6rem;
+  border-left: 3px solid #ff5a1f;
+}
+
+.passes-when {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.passes-when strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.passes-what {
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.passes-vis {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.passes-vis[data-visible='true'] {
+  color: var(--signal, #0f7a5a);
+  font-weight: 700;
+}
+
+.passes-empty {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Tap-the-map mode for choosing a pass location. */
+.track-map.picking,
+.track-map.picking .leaflet-interactive {
+  cursor: crosshair !important;
+}
