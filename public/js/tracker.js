@@ -126,15 +126,9 @@ const STARLINK_TRAIL_S = 15 * 60
 let separation = { key: null, km: null }
 function distanceForFix(ship) {
   if (!ship) return null
-  // Exactly the ship numbers shown on the page (coordinates to 4 decimals,
-  // altitude in whole km, speed in whole km/h): the distance changes when
-  // one of those changes, and never in between.
-  const key = [
-    Number(ship.latitude).toFixed(4),
-    Number(ship.longitude).toFixed(4),
-    Math.round((Number(ship.altitude) || 0) / 1000),
-    Math.round((Number(ship.speed) || 0) * 3.6),
-  ].join('|')
+  // Only a move of the ship changes it: its coordinates as shown on the
+  // page (4 decimals). Altitude, speed or a refreshed timestamp alone don't.
+  const key = [Number(ship.latitude).toFixed(4), Number(ship.longitude).toFixed(4)].join('|')
   if (key !== separation.key) separation = { key, km: shipToStarlinkKm(ship) }
   return separation.km
 }
