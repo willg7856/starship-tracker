@@ -1020,6 +1020,13 @@ export function createMap(container, { prelaunch = false } = {}) {
             ).toLocaleString('en-US')} km/h${apart ? `<br>${apart}` : ''}<br>From SpaceX's published orbit`,
           }
         : null
+      // Update the distance label at once, in the same moment as the ship's
+      // numbers, before the slower redraw below.
+      if (source.starlink) {
+        for (const layer of layers.starlink) {
+          if (layer.getTooltip?.()) layer.setTooltipContent(source.starlink.label)
+        }
+      }
       const starlinkBtn = cameraEl?.querySelector('button[data-starlink]')
       if (starlinkBtn) starlinkBtn.hidden = !starlink
       source.planned = plannedPath && plannedPath.length >= 2 ? plannedPath : null
