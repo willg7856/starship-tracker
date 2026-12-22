@@ -377,17 +377,6 @@ function renderShell(root) {
             </div>
           </div>
           <dl class="telemetry-grid"></dl>
-          <div class="passes">
-            <h3>When will it pass over?</h3>
-            <p class="passes-intro">Choose a place to see when the ship next passes over it before it comes home.</p>
-            <div class="passes-actions">
-              <button type="button" data-passes="locate">Use my location</button>
-              <button type="button" data-passes="pick" aria-pressed="false">Pick on map</button>
-            </div>
-            <p class="passes-place" hidden></p>
-            <ol class="passes-list"></ol>
-            <p class="passes-foot" hidden>From SpaceX's published orbit, so times are approximate (about a minute). Height is degrees above the horizon (90° is straight overhead). Visible means the ship is in sunlight while it's dark where you are.</p>
-          </div>
           <div class="compare" hidden>
             <h3>Ship vs Starlink satellites</h3>
             <p class="compare-note" data-compare="compare-note"></p>
@@ -413,6 +402,26 @@ function renderShell(root) {
         </div>
       </section>
       </div>
+
+      <section class="section passes-section" aria-label="When the ship passes over a place">
+        <div class="section-inner passes">
+          <div class="passes-head">
+            <div>
+              <h2>When will it pass over?</h2>
+              <p class="passes-intro">Choose a place to see when the ship next passes over it before it comes home.</p>
+            </div>
+            <div class="passes-controls">
+              <div class="passes-actions">
+                <button type="button" data-passes="locate">Use my location</button>
+                <button type="button" data-passes="pick" aria-pressed="false">Pick on map</button>
+              </div>
+              <p class="passes-place" hidden></p>
+            </div>
+          </div>
+          <ol class="passes-list"></ol>
+          <p class="passes-foot" hidden>From SpaceX's published orbit, so times are approximate (about a minute). Height is degrees above the horizon (90° is straight overhead). Visible means the ship is in sunlight while it's dark where you are.</p>
+        </div>
+      </section>
 
       <footer class="footer">
         <div class="footer-inner">
@@ -1894,6 +1903,7 @@ async function mainPostFlight(root) {
     '.livestream',
     '.timeline',
     '.telemetry',
+    '.passes-section',
   ]) {
     document.querySelectorAll(sel).forEach((el) => el.remove())
   }
