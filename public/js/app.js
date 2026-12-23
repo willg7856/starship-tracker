@@ -1999,7 +1999,7 @@ async function mainPostFlight(root) {
     /* the summary still renders without the map */
   }
   // One-time loads: the published orbit and SpaceX's final position.
-  const [, feed, notices, recorded] = await Promise.all([
+  const [, feed, notices, recorded, outcomes] = await Promise.all([
     refreshOrbit().catch(() => false),
     fetchShipTracker(new AbortController().signal).catch(() => null),
     fetch('/api/ship-trail')
@@ -2008,6 +2008,10 @@ async function mainPostFlight(root) {
     // The whole flight as recorded from the livestream (when SpaceX's own
     // record isn't available).
     fetch('/api/webcast?final=1')
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    // Confirmed outcomes (e.g. a catch confirmed after the flight).
+    fetch('/data/outcomes.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
   ])
@@ -2130,6 +2134,9 @@ async function mainPostFlight(root) {
   } else if (finalFix) {
     drawn = [...path, finalFix]
   }
+
+  const confirmed = outcomes?.[String(flight.flight)]
+  if (typeof confirmed === 'string' && confirmed.trim()) outcome = confirmed.trim()
 
   const state = {
     ship: finalFix ? { current: finalFix } : null,
