@@ -233,6 +233,34 @@ async function hasTrajectory(flight: number, ship: number): Promise<boolean> {
 }
 
 /**
+ * The liftoff moment Space Notices recorded for a flight (its entry page's
+ * date), for when SpaceX no longer publishes the time. Must be in the past
+ * and, when SpaceX still gives the launch date, within a day of it.
+ */
+const NOTICES_SITEMAP = 'https://space-notices.com/sitemap.xml'
+const liftoffCache = new Map<number, { at: number; ms: number | null }>()
+async function liftoffFromNotices(flight: number, launchDate: string | null): Promise<number | null> {
+  const hit = liftoffCache.get(flight)
+  if (hit && Date.now() - hit.at < (hit.ms != null ? 12 * 3600_000 : 10 * 60_000)) return hit.ms
+  let ms: number | null = null
+  try {
+    const sitemap = await (await fetch(NOTICES_SITEMAP, { signal: AbortSignal.timeout(8000) })).text()
+    const entry = new RegExp(`<loc>(https://space-notices\\.com/entry/[^<]*starship-flight-${flight})</loc>`).exec(sitemap)?.[1]
+    if (entry) {
+      const html = await (await fetch(entry, { signal: AbortSignal.timeout(10000) })).text()
+      const m = /\\?"date\\?":\\?"\$D(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)/.exec(html)
+      const t = m ? Date.parse(m[1]) : NaN
+      const day = launchDate ? Date.parse(`${launchDate}T12:00:00Z`) : NaN
+      if (Number.isFinite(t) && t < Date.now() && (!Number.isFinite(day) || Math.abs(t - day) < 36 * 3600_000)) ms = t
+    }
+  } catch {
+    ms = null
+  }
+  liftoffCache.set(flight, { at: Date.now(), ms })
+  return ms
+}
+
+/**
  * Space Notices' flown-track file for the flight. It has been named after
  * the ship ("…-flight-14-ship-41-trajectory") and, from Flight 15, after the
  * flight alone ("…-flight-15-predicted-trajectory"). Use whichever exists.
@@ -382,6 +410,14 @@ export async function discoverFlight(): Promise<FlightInfo | null> {
         break
       }
     }
+  }
+
+  // After a flight SpaceX drops its launch time (only the date stays), so
+  // the site would lose track of when it flew: take the liftoff moment
+  // Space Notices recorded for the flight instead.
+  if (pick.liftoffMs == null) {
+    const recorded = await liftoffFromNotices(pick.flight, pick.tile.launchDate ?? null)
+    if (recorded != null) pick = { ...pick, liftoffMs: recorded, liftoffConfirmed: true }
   }
 
   const slug = `starship-flight-${pick.flight}`
