@@ -8,6 +8,7 @@ import { formatLatLon, haversineKm, isNearSurface } from './utils.js'
 import { createGlobe } from './globe.js'
 import { orbitFixAt } from './orbit.js'
 import { lightStatus, nightRing, nightStripPolygons, sunPosition, terminatorLine } from './sun.js'
+import { bindTrackpadZoom, zoomFromPinch } from './trackpad-zoom.js'
 
 const FOLLOW_ZOOM = 8
 const PAD_ZOOM = 9
@@ -245,6 +246,12 @@ export function createMap(container, { prelaunch = false } = {}) {
     zoomDelta: 0.5,
     scrollWheelZoom: false,
   }).setView(initialCenter, prelaunch ? PAD_ZOOM : FOLLOW_ZOOM)
+
+  bindTrackpadZoom(map.getContainer(), (delta, event) => {
+    const point = map.mouseEventToContainerPoint(event)
+    const next = zoomFromPinch(map.getZoom(), delta, map.getMinZoom(), map.getMaxZoom())
+    map.setZoomAround(point, next)
+  })
 
   let baseLayer = null
   let labelLayer = null
